@@ -1,81 +1,113 @@
+import { BookOpen, ChevronRight, Clock, Gem, Lock, Pencil } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
+import { loadAllProgress } from '../engine/progress'
+import { MAX_NAME_LENGTH } from '../engine/settings'
 import type { Story } from '../types/story'
+import { Scene } from '../ui/illustrations'
 
 type HomePageProps = {
   stories: Story[]
+  name: string
+  onNameChange: (name: string) => void
   onSelectStory: (id: string) => void
 }
 
-function HomePage({ stories, onSelectStory }: HomePageProps) {
+/** Asks the child's name once, so the characters in the story can talk to them. */
+function NameForm({ name, onNameChange }: { name: string; onNameChange: (name: string) => void }) {
+  const [editing, setEditing] = useState(!name)
+  const [draft, setDraft] = useState(name)
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    onNameChange(draft)
+    setEditing(false)
+  }
+
+  if (!editing) {
+    return (
+      <button type="button" className="name-change" onClick={() => setEditing(true)}>
+        <Pencil size={14} aria-hidden="true" />
+        Niet {name}? Verander je naam
+      </button>
+    )
+  }
+
+  return (
+    <form className="name-form" onSubmit={submit}>
+      <label htmlFor="reader-name">Hoe heet jij? Dan praten de personages in het verhaal met jou.</label>
+      <div>
+        <input
+          id="reader-name"
+          value={draft}
+          maxLength={MAX_NAME_LENGTH}
+          autoComplete="off"
+          placeholder="Jouw naam"
+          onChange={event => setDraft(event.target.value)}
+        />
+        <button type="submit" className="button-primary">
+          Bewaar
+        </button>
+      </div>
+    </form>
+  )
+}
+
+function HomePage({ stories, name, onNameChange, onSelectStory }: HomePageProps) {
+  const progress = loadAllProgress()
+
   return (
     <main className="home-page">
-      <header className="hero">
-        <div className="hero-content">
-          <span className="hero-label">📚 LEES, ONTDEK & KIES</span>
-          <h1>Welkom in jouw<br />verhalenwereld!</h1>
-          <p>
-            Duik in spannende verhalen, ontdek geheimen en bepaal
-            zelf hoe het verhaal verdergaat.
-          </p>
-          <a href="#stories" className="hero-button">
-            Kies een verhaal <span>↓</span>
-          </a>
-        </div>
+      <section className="home-intro">
+        <h1>{name ? `Hoi ${name}! Kies een verhaal` : 'Kies een verhaal'}</h1>
+        <p>Jij bepaalt hoe het verhaal verdergaat. Lees goed, want in de tekst staat wat slim is.</p>
+        <NameForm name={name} onNameChange={onNameChange} />
+      </section>
 
-        <div className="hero-illustration" aria-hidden="true">
-          <span className="hero-book">📖</span>
-          <span className="hero-star star-one">✨</span>
-          <span className="hero-star star-two">⭐</span>
-          <span className="hero-star star-three">🌙</span>
-        </div>
-      </header>
-
-      <section className="stories-section" id="stories">
-        <div className="section-heading">
-          <div>
-            <span className="section-label">KIES JOUW AVONTUUR</span>
-            <h2>Welke wereld ontdek jij?</h2>
-            <p>Elk verhaal heeft verschillende keuzes en verrassende eindes.</p>
-          </div>
-          <span className="story-count">
-            {stories.filter(story => story.available).length} verhalen
-          </span>
-        </div>
-
-        <div className="story-grid">
-          {stories.map(story => (
-            <article
-              className={`story-card ${!story.available ? 'story-card-disabled' : ''}`}
-              key={story.id}
-            >
-              <div className="story-card-image">
-                <span className="story-emoji">{story.emoji}</span>
-                <span className="story-category">{story.category}</span>
+      <div className="story-grid">
+        {stories.map(story => {
+          const result = progress[story.id]
+          return (
+            <article className={`book ${story.available ? '' : 'book-disabled'}`} key={story.id}>
+              <div className="book-cover">
+                <div className="book-cover-top">
+                  <span className="level-badge">{story.level}</span>
+                  <h2>{story.title}</h2>
+                  <span className="book-category">{story.category}</span>
+                </div>
+                <Scene name={story.cover} color={story.color} />
               </div>
 
-              <div className="story-card-content">
-                <h3>{story.title}</h3>
+              <div className="book-body">
                 <p>{story.description}</p>
 
-                <div className="story-card-footer">
-                  <span>⏱ {story.time}</span>
+                {result && (
+                  <ul className="book-progress" aria-label="Jouw voortgang">
+                    <li>
+                      <BookOpen size={16} aria-hidden="true" />
+                      {result.timesRead === 1 ? '1 keer gelezen' : `${result.timesRead} keer gelezen`}
+                    </li>
+                    <li className={result.secretEndingFound ? 'is-found' : ''}>
+                      {result.secretEndingFound ? <Gem size={16} aria-hidden="true" /> : <Lock size={16} aria-hidden="true" />}
+                      {result.secretEndingFound ? 'Geheim einde gevonden' : 'Geheim einde nog niet gevonden'}
+                    </li>
+                  </ul>
+                )}
 
-                  <button
-                    type="button"
-                    disabled={!story.available}
-                    onClick={() => onSelectStory(story.id)}
-                  >
-                    {story.available ? 'Lees verhaal →' : 'Binnenkort'}
+                <div className="book-footer">
+                  <span className="book-time">
+                    <Clock size={16} aria-hidden="true" />
+                    {story.time}
+                  </span>
+                  <button className="button-primary" disabled={!story.available} onClick={() => onSelectStory(story.id)}>
+                    {story.available ? (result ? 'Opnieuw lezen' : 'Lezen') : 'Binnenkort'}
+                    {story.available && <ChevronRight size={18} aria-hidden="true" />}
                   </button>
                 </div>
               </div>
             </article>
-          ))}
-        </div>
-      </section>
-
-      <footer className="home-footer">
-        <p>🌟 Lees goed, denk slim en ontdek waar jouw keuzes je brengen!</p>
-      </footer>
+          )
+        })}
+      </div>
     </main>
   )
 }
