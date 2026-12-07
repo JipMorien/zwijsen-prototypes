@@ -143,12 +143,6 @@
   color: var(--green-dark);
 }
 
-.match-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 .match-answer {
   width: fit-content;
   padding: 8px 14px;
@@ -167,4 +161,95 @@
 .puzzle-feedback.is-solved {
   color: var(--green-dark);
   font-weight: 600;
+}
+
+/* Drag puzzle: four meanings in a pool, one drop place per trace */
+.drag-pool {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 52px;
+  padding: 10px;
+  border: 2px dashed var(--line);
+  border-radius: var(--radius-small);
+}
+
+.drag-pool-empty {
+  align-self: center;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.drag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+.drag-chip svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.drag-chip.is-picked svg {
+  color: white;
+}
+
+.drag-chip.is-dragging {
+  position: relative;
+  z-index: 10;
+  border-color: var(--blue);
+  box-shadow: var(--shadow);
+  cursor: grabbing;
+  pointer-events: none;
+}
+
+.match-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.match-row .match-left {
+  margin: 0;
+}
+
+.drop-slot {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 6px 12px;
+  border: 2px dashed var(--blue-soft);
+  border-radius: var(--radius-small);
+  background: var(--paper);
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+}
+
+.drop-slot.is-ready {
+  border-color: var(--blue);
+  color: var(--blue-dark);
+  cursor: pointer;
+}
+
+.drop-slot.is-filled {
+  padding: 4px;
+  border-style: solid;
+}
+
+.drop-slot.is-filled .drag-chip {
+  width: 100%;
+}
+
+@media (max-width: 760px) {
+  .match-row {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
 }

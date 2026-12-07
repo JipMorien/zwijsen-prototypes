@@ -1,5 +1,5 @@
-import { Check, Puzzle as PuzzleIcon, Sparkles, Undo2 } from 'lucide-react'
-import { useState } from 'react'
+import { Check, GripVertical, Puzzle as PuzzleIcon, Sparkles, Undo2 } from 'lucide-react'
+import { useRef, useState, type PointerEvent } from 'react'
 import { shuffledOrder } from '../engine/puzzle'
 import type { Puzzle } from '../types/story'
 import './puzzle-view.css'
@@ -115,65 +115,147 @@ function OrderPuzzle({ items, onSolved }: { items: string[]; onSolved: () => voi
   )
 }
 
-/** oorzaak-gevolg: pick for every thing Mila sees what it means. */
+/**
+ * oorzaak-gevolg: drag every meaning to the trace it belongs to. Each meaning is on screen once,
+ * so the child reads four clues and four answers instead of every answer again per row.
+ * Dragging works with mouse and touch; tapping a meaning and then a place works too (and with the keyboard).
+ */
 function MatchPuzzle({ pairs, onSolved }: { pairs: { left: string; right: string }[]; onSolved: () => void }) {
   const [shuffle] = useState(() => shuffledOrder(pairs.length))
-  const [picked, setPicked] = useState<(number | null)[]>(() => pairs.map(() => null))
+  const [placed, setPlaced] = useState<(number | null)[]>(() => pairs.map(() => null))
   const [locked, setLocked] = useState<boolean[]>(() => pairs.map(() => false))
+  const [selected, setSelected] = useState<number | null>(null)
+  const [drag, setDrag] = useState<Drag | null>(null)
+  /** The click that follows a drag must not also select the meaning. */
+  const justDragged = useRef(false)
   const [tried, setTried] = useState(false)
   const solved = locked.every(Boolean)
 
-  const pick = (row: number, answer: number) => {
+  /** Puts a meaning on a trace. A meaning that was somewhere else moves; what was on the trace goes back. */
+  const place = (row: number, answer: number) => {
     if (locked[row]) return
-    setPicked(previous => previous.map((value, index) => (index === row ? answer : value)))
+    setPlaced(previous => previous.map((value, index) => (index === row ? answer : value === answer && !locked[index] ? null : value)))
+    setSelected(null)
+  }
+
+  const takeBack = (answer: number) => {
+    setPlaced(previous => previous.map((value, index) => (value === answer && !locked[index] ? null : value)))
   }
 
   const check = () => {
-    const right = picked.map((answer, row) => answer === row)
+    const right = placed.map((answer, row) => answer === row)
     setLocked(right)
-    setPicked(picked.map((answer, row) => (right[row] ? answer : null)))
+    setPlaced(placed.map((answer, row) => (right[row] ? answer : null)))
     setTried(true)
+    setSelected(null)
     if (right.every(Boolean)) onSolved()
+  }
+
+  const startDrag = (event: PointerEvent<HTMLButtonElement>, answer: number) => {
+    if (event.button !== 0) return
+    justDragged.current = false
+    event.currentTarget.setPointerCapture(event.pointerId)
+    setDrag({ answer, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY, moved: false })
+  }
+
+  const moveDrag = (event: PointerEvent<HTMLButtonElement>) => {
+    setDrag(current => {
+      if (!current) return current
+      const moved = current.moved || Math.hypot(event.clientX - current.startX, event.clientY - current.startY) > 6
+      return { ...current, x: event.clientX, y: event.clientY, moved }
+    })
+  }
+
+  const endDrag = (event: PointerEvent<HTMLButtonElement>) => {
+    const current = drag
+    setDrag(null)
+    if (!current?.moved) return // a tap: the click handler selects the meaning
+    justDragged.current = true
+    const target = document
+      .elementsFromPoint(event.clientX, event.clientY)
+      .find(element => element instanceof HTMLElement && (element.dataset.slot !== undefined || element.dataset.pool !== undefined))
+    if (!(target instanceof HTMLElement)) return
+    if (target.dataset.slot !== undefined) place(Number(target.dataset.slot), current.answer)
+    else takeBack(current.answer)
+  }
+
+  const chip = (answer: number) => {
+    const dragging = drag?.answer === answer && drag.moved
+    return (
+      <button
+        type="button"
+        key={answer}
+        className={`puzzle-chip drag-chip ${selected === answer ? 'is-picked' : ''} ${dragging ? 'is-dragging' : ''}`}
+        aria-pressed={selected === answer}
+        style={dragging ? { transform: `translate(${drag.x - drag.startX}px, ${drag.y - drag.startY}px)` } : undefined}
+        onPointerDown={event => startDrag(event, answer)}
+        onPointerMove={moveDrag}
+        onPointerUp={endDrag}
+        onPointerCancel={() => setDrag(null)}
+        onClick={() => {
+          if (justDragged.current) {
+            justDragged.current = false
+            return
+          }
+          setSelected(current => (current === answer ? null : answer))
+        }}
+      >
+        <GripVertical size={16} aria-hidden="true" />
+        {pairs[answer].right}
+      </button>
+    )
   }
 
   return (
     <>
+      {!solved && (
+        <div className="drag-pool" data-pool="" aria-label="Betekenissen">
+          {shuffle.filter(answer => !placed.includes(answer)).map(chip)}
+          {placed.every(answer => answer !== null) && <span className="drag-pool-empty">Alles ligt op zijn plek.</span>}
+        </div>
+      )}
+
       <ul className="match-rows">
-        {pairs.map((pair, row) => (
-          <li key={row} className={locked[row] ? 'is-locked' : ''}>
-            <p className="match-left">
-              {locked[row] && <Check size={16} strokeWidth={3} aria-hidden="true" />}
-              {pair.left}
-            </p>
-            {locked[row] ? (
-              <p className="match-answer">{pair.right}</p>
-            ) : (
-              <div className="match-options" role="group" aria-label={pair.left}>
-                {shuffle.map(answer => (
-                  <button
-                    type="button"
-                    key={answer}
-                    className={`puzzle-chip ${picked[row] === answer ? 'is-picked' : ''}`}
-                    aria-pressed={picked[row] === answer}
-                    onClick={() => pick(row, answer)}
-                  >
-                    {pairs[answer].right}
-                  </button>
-                ))}
-              </div>
-            )}
-          </li>
-        ))}
+        {pairs.map((pair, row) => {
+          const answer = placed[row]
+          return (
+            <li key={row} className={`match-row ${locked[row] ? 'is-locked' : ''}`}>
+              <p className="match-left">
+                {locked[row] && <Check size={16} strokeWidth={3} aria-hidden="true" />}
+                {pair.left}
+              </p>
+              {locked[row] ? (
+                <p className="match-answer">{pair.right}</p>
+              ) : answer === null ? (
+                <button
+                  type="button"
+                  className={`drop-slot ${selected !== null ? 'is-ready' : ''}`}
+                  data-slot={row}
+                  aria-label={`Leg hier de betekenis bij: ${pair.left}`}
+                  onClick={() => selected !== null && place(row, selected)}
+                >
+                  {selected !== null ? 'Tik om hier te leggen' : 'Sleep hierheen'}
+                </button>
+              ) : (
+                <div className="drop-slot is-filled" data-slot={row}>
+                  {chip(answer)}
+                </div>
+              )}
+            </li>
+          )
+        })}
       </ul>
 
       <Feedback solved={solved} tried={tried} />
       {!solved && (
-        <button type="button" className="button-primary" disabled={picked.includes(null)} onClick={check}>
+        <button type="button" className="button-primary" disabled={placed.includes(null)} onClick={check}>
           Klopt dit?
         </button>
       )}
     </>
   )
 }
+
+type Drag = { answer: number; startX: number; startY: number; x: number; y: number; moved: boolean }
 
 export default PuzzleView

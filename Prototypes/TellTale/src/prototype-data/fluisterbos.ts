@@ -138,7 +138,7 @@ Het gras is op één plek helemaal platgedrukt. Ernaast staat een bakje water va
       text: `Mila gaat op haar hurken zitten en kijkt goed. Een echte speurder vraagt zich bij alles af: waardoor komt dat?`,
       puzzle: {
         type: 'match',
-        prompt: 'Wat betekent wat Mila ziet? Kies bij elk spoor wat erbij past.',
+        prompt: 'Wat betekent wat Mila ziet? Sleep elke betekenis naar het spoor waar hij bij hoort.',
         pairs: [
           { left: 'Een plukje wit kattenhaar', right: 'Pluis is hier geweest.' },
           { left: 'Platgedrukt gras', right: 'Pluis heeft hier liggen slapen.' },
