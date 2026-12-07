@@ -41,7 +41,7 @@ function compareScores(previous: Score | null, current: Score): string {
 
 export const copy = {
   hello: "Hoi! Ik ben Pagi. Ik leef van verhalen.",
-  beckon: "Ik heb honger! Deze les wil ik lezen.",
+  beckon: "Ik heb honger! Lees je een verhaal met me?",
   readAlong: "Ik lees met je mee!",
   newGenre: "Ooh, een nieuw soort tekst! Daar word ik nieuwsgierig van.",
   tooFast: "Niet zo snel! Ik was nog aan het lezen. Deze pagina telt niet mee.",

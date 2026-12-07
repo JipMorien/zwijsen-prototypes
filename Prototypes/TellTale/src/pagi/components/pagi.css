@@ -702,9 +702,3 @@
   }
 }
 
-/* TellTale: the recommended story is on the left of the screen, so a sitting Pagi talks to his right. */
-.pagi[data-placement="sitting"] .pagi-bubble-text {
-  right: auto;
-  left: calc(100% + 8px);
-  border-radius: 4px 18px 18px 18px;
-}
