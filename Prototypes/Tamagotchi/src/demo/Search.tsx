@@ -1,28 +1,37 @@
 import { Fragment, useState, type KeyboardEvent } from "react";
-import type { PagiApi } from "../pagi";
-import { demoText, lesson, type Sentence } from "./lesson";
+import type { PagiApi, Profile } from "../pagi";
+import {
+  demoText,
+  plainText,
+  questionText,
+  type Lesson,
+  type Sentence,
+} from "./content";
 
 interface SearchProps {
+  lesson: Lesson;
+  profile: Profile;
   send: PagiApi["emit"];
   onDone: () => void;
 }
 
-export function Search({ send, onDone }: SearchProps) {
+export function Search({ lesson, profile, send, onDone }: SearchProps) {
   const [questionIndex, setQuestionIndex] = useState(0);
   const [foundIds, setFoundIds] = useState<string[]>([]);
   const [missedIds, setMissedIds] = useState<string[]>([]);
   const question = lesson.questions[questionIndex];
   const answered = foundIds.includes(question.answer);
   const isLastQuestion = questionIndex === lesson.questions.length - 1;
+  const evidence = { signal: question.signal, structure: question.structure };
 
   const tapSentence = ([id]: Sentence) => {
     if (answered) return;
     if (id === question.answer) {
       setFoundIds([...foundIds, id]);
-      send("evidence_found", { signal: question.signal });
+      send("evidence_found", evidence);
     } else {
       setMissedIds([...missedIds, id]);
-      send("evidence_missed", { signal: question.signal });
+      send("evidence_missed", evidence);
     }
   };
 
@@ -41,8 +50,9 @@ export function Search({ send, onDone }: SearchProps) {
     setQuestionIndex(questionIndex + 1);
     setMissedIds([]);
     send("structure_question", {
-      question: nextQuestion.text,
+      question: questionText(nextQuestion, profile),
       signal: nextQuestion.signal,
+      structure: nextQuestion.structure,
     });
   };
 
@@ -56,8 +66,11 @@ export function Search({ send, onDone }: SearchProps) {
     <article>
       <h1 className="page-title">{lesson.title}</h1>
       <section className="question-card">
-        <p className="question-label">{demoText.searchLabel}</p>
-        <p className="question-text">{question.text}</p>
+        <p className="question-label">
+          {demoText.searchLabel} ·{" "}
+          {demoText.questionOf(questionIndex + 1, lesson.questions.length)}
+        </p>
+        <p className="question-text">{questionText(question, profile)}</p>
         <p className="meta">{demoText.searchHelp}</p>
         {missedIds.length > 0 && !answered && (
           <p className="question-wrong">{demoText.wrongPlace}</p>
@@ -77,11 +90,12 @@ export function Search({ send, onDone }: SearchProps) {
                   role="button"
                   tabIndex={0}
                   className="sentence"
+                  data-sentence={sentence[0]}
                   data-state={stateOf(sentence)}
                   onClick={() => tapSentence(sentence)}
                   onKeyDown={(event) => handleSentenceKey(event, sentence)}
                 >
-                  {sentence[1]}
+                  {plainText(sentence[1])}
                 </span>{" "}
               </Fragment>
             ))}

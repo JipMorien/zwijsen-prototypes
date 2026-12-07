@@ -1,28 +1,22 @@
 import { expect, test, type Page } from "@playwright/test";
-import { demoText, lesson } from "../src/demo/lesson";
+import { demoText } from "../src/demo/content";
 import { FEED_AMOUNT, INITIAL_STATE, MIN_READ_MS } from "../src/pagi/config";
 import { copy } from "../src/pagi/copy";
-
-const READING_MARGIN_MS = 300;
+import {
+  avatar,
+  clickButton,
+  lessonById,
+  logIn,
+  panel,
+  READING_MARGIN_MS,
+  sentence,
+  startLesson,
+} from "./helpers";
 
 interface Expected {
   wordBites: number;
   stars: number;
   food: number;
-}
-
-function avatar(page: Page) {
-  return page.getByRole("button", { name: copy.panel.open });
-}
-
-function panel(page: Page) {
-  return page.getByRole("region", { name: copy.panel.title });
-}
-
-function sentence(page: Page, id: string) {
-  const match = lesson.pages.flat().find(([sentenceId]) => sentenceId === id);
-  if (!match) throw new Error(`No sentence with id ${id} in the lesson`);
-  return page.getByRole("button", { name: match[1], exact: true });
 }
 
 async function expectPanelShows(page: Page, expected: Expected) {
@@ -46,31 +40,29 @@ async function expectPagi(page: Page, expected: Expected) {
   await expect(panel(page)).toBeHidden();
 }
 
-async function clickButton(page: Page, name: string) {
-  await page.getByRole("button", { name, exact: true }).click();
-}
-
 test("reading, searching, feeding and a toets", async ({ page }) => {
-  test.setTimeout(60_000);
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
+  await page.clock.install();
 
+  const lesson = lessonById("sleutel");
   const start = {
     wordBites: INITIAL_STATE.wordBites,
     stars: INITIAL_STATE.stars,
     food: INITIAL_STATE.needs.food,
   };
   await page.goto("/");
+  await logIn(page, "sem");
   await expectPagi(page, start);
 
-  await clickButton(page, demoText.startLesson);
+  await startLesson(page, lesson.id);
   await clickButton(page, demoText.nextPage);
   await expectPagi(page, start);
 
   await clickButton(page, demoText.backToLessons);
-  await clickButton(page, demoText.startLesson);
+  await startLesson(page, lesson.id);
   for (let pageNumber = 1; pageNumber <= lesson.pages.length; pageNumber++) {
-    await page.waitForTimeout(MIN_READ_MS + READING_MARGIN_MS);
+    await page.clock.runFor(MIN_READ_MS + READING_MARGIN_MS);
     const isLastPage = pageNumber === lesson.pages.length;
     await clickButton(page, isLastPage ? demoText.toSearch : demoText.nextPage);
   }
@@ -80,7 +72,7 @@ test("reading, searching, feeding and a toets", async ({ page }) => {
   };
   await expectPagi(page, afterReading);
 
-  const [causeQuestion, orderQuestion] = lesson.questions;
+  const [causeQuestion, ...otherQuestions] = lesson.questions;
   await sentence(page, "s1").click();
   await expect(sentence(page, "s1")).toHaveAttribute("data-state", "missed");
   await expectPagi(page, afterReading);
@@ -92,18 +84,20 @@ test("reading, searching, feeding and a toets", async ({ page }) => {
   );
   await expectPagi(page, { ...afterReading, stars: 1 });
 
-  await clickButton(page, demoText.nextQuestion);
-  await sentence(page, orderQuestion.answer).click();
-  const afterSearch = { ...afterReading, stars: 2 };
-  await expectPagi(page, afterSearch);
+  for (const question of otherQuestions) {
+    await clickButton(page, demoText.nextQuestion);
+    await sentence(page, question.answer).click();
+  }
   await clickButton(page, demoText.finishLesson);
+  const afterLesson = { ...afterReading, stars: lesson.questions.length + 2 };
+  await expectPagi(page, afterLesson);
 
   await avatar(page).click();
   await panel(page).getByRole("button", { name: copy.panel.feed }).click();
   await expectPanelShows(page, {
-    ...afterSearch,
-    wordBites: afterSearch.wordBites - 1,
-    food: afterSearch.food + FEED_AMOUNT,
+    ...afterLesson,
+    wordBites: afterLesson.wordBites - 1,
+    food: afterLesson.food + FEED_AMOUNT,
   });
   await page.keyboard.press("Escape");
 

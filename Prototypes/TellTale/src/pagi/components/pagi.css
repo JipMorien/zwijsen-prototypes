@@ -17,6 +17,16 @@
   --pagi-belly-lines: #ffd2a8;
   --pagi-energie: #237a4b;
   --pagi-blij: #d9483b;
+  --pagi-honger: #b85a16;
+  --pagi-nieuwsgierig: #4f5bd5;
+  --pagi-nieuwsgierig-dark: #3a45b0;
+  --pagi-bow: #ff6f61;
+  --pagi-lens: #cfe8ff;
+  --pagi-done: #237a4b;
+  --pagi-done-soft: #f0faf4;
+  --pagi-item-on: #ddf3e6;
+  --pagi-item-border: #c9ced6;
+  --pagi-word: #ffe3c7;
   --pagi-track: #e6ebf7;
   --pagi-soft: #f3f6ff;
   --pagi-soft-warm: #fff4e6;
@@ -57,8 +67,9 @@
 }
 
 :where(.pagi) button:focus-visible {
-  outline: 3px solid var(--pagi-body);
+  outline: 3px solid var(--pagi-ink);
   outline-offset: 2px;
+  box-shadow: 0 0 0 5px var(--pagi-paper);
 }
 
 .pagi-avatar {
@@ -76,6 +87,10 @@
 
 .pagi-jump[data-animation="juich"] {
   animation: pagi-juich 1.2s ease-out;
+}
+
+.pagi-jump[data-animation="groei"] {
+  animation: pagi-groei 1.4s ease-in-out;
 }
 
 .pagi-svg {
@@ -139,6 +154,84 @@
   fill: var(--pagi-fold);
 }
 
+.pagi-back {
+  fill: var(--pagi-feet);
+  stroke: var(--pagi-ink);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+
+.pagi-scarf,
+.pagi-hat path,
+.pagi-hat rect,
+.pagi-bow path {
+  stroke: var(--pagi-ink);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+
+.pagi-scarf,
+.pagi-hat path {
+  fill: var(--pagi-nieuwsgierig);
+}
+
+.pagi-hat rect {
+  fill: var(--pagi-nieuwsgierig-dark);
+}
+
+.pagi-hat-pompom {
+  fill: var(--pagi-paper);
+  stroke: var(--pagi-ink);
+  stroke-width: 3;
+}
+
+.pagi-glasses {
+  fill: none;
+  stroke: var(--pagi-ink);
+  stroke-width: 5;
+}
+
+.pagi-bow path {
+  fill: var(--pagi-bow);
+  stroke-width: 3;
+}
+
+.pagi-bow-knot {
+  fill: var(--pagi-ink);
+}
+
+.pagi-power {
+  fill: var(--pagi-paper);
+  stroke: var(--pagi-ink);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pagi-power[data-power="oorzaak"] circle {
+  fill: var(--pagi-lens);
+  fill-opacity: 0.85;
+}
+
+.pagi-power[data-power="oorzaak"] line {
+  stroke-width: 7;
+}
+
+.pagi-power[data-power="tijd"] path,
+.pagi-power[data-power="vergelijk"] path:first-child {
+  fill: none;
+  stroke-width: 3;
+}
+
+.pagi-power[data-power="probleem"] rect {
+  fill: var(--pagi-blij);
+}
+
+.pagi-power[data-power="probleem"] path {
+  fill: none;
+  stroke-width: 3;
+}
+
 .pagi-belly {
   stroke: var(--pagi-belly-lines);
   stroke-width: 5;
@@ -194,6 +287,8 @@
 }
 
 .pagi-bubble-text {
+  /* In TellTale the bubble can lie over the story's buttons: clicks go straight through it. */
+  pointer-events: none;
   position: absolute;
   top: 8px;
   right: calc(100% + 8px);
@@ -210,8 +305,6 @@
   line-height: 1.4;
   box-shadow: 0 6px 18px var(--pagi-shadow-bubble);
   animation: pagi-bubble-in 0.25s ease-out;
-  /* In TellTale the bubble can lie over the story's buttons: clicks go straight through it. */
-  pointer-events: none;
 }
 
 .pagi-panel {
@@ -219,6 +312,9 @@
   right: 16px;
   /* Just above the bigger Pagi: 16px margin + 238px tall + 8px gap. */
   bottom: 262px;
+  /* On a short screen the panel scrolls instead of sliding off the top. */
+  max-height: calc(100vh - 278px);
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -237,6 +333,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+
+.pagi-stage {
+  margin: 0;
+  color: var(--pagi-muted);
+  font-size: 13px;
+  font-weight: 700;
 }
 
 .pagi-name {
@@ -291,7 +394,7 @@
 }
 
 .pagi-need[data-need="food"] {
-  --pagi-need-colour: var(--pagi-feet);
+  --pagi-need-colour: var(--pagi-honger);
 }
 
 .pagi-need[data-need="energy"] {
@@ -300,6 +403,14 @@
 
 .pagi-need[data-need="joy"] {
   --pagi-need-colour: var(--pagi-blij);
+}
+
+.pagi-need[data-need="curiosity"] {
+  --pagi-need-colour: var(--pagi-nieuwsgierig);
+}
+
+.pagi-bar[data-kind="progress"] {
+  --pagi-need-colour: var(--pagi-honger);
 }
 
 .pagi-need-label {
@@ -338,15 +449,174 @@
   background: var(--pagi-need-colour);
 }
 
-.pagi-actions {
+.pagi-tabs {
+  display: flex;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--pagi-soft);
+}
+
+.pagi-tab {
+  flex: 1;
+  min-height: 40px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.pagi-tab[aria-selected="true"] {
+  background: var(--pagi-ink);
+  color: var(--pagi-paper);
+}
+
+.pagi-tabpanel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pagi-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.pagi-muted {
+  margin: 0;
+  color: var(--pagi-muted);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.pagi-powers,
+.pagi-words {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pagi-powers {
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pagi-power-card {
   display: flex;
   gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 2px solid var(--pagi-track);
+  border-radius: 14px;
+}
+
+.pagi-power-card[data-unlocked] {
+  border-color: var(--pagi-done);
+  background: var(--pagi-done-soft);
+}
+
+.pagi-power-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--pagi-soft);
+  color: var(--pagi-muted);
+}
+
+.pagi-power-card[data-unlocked] .pagi-power-icon {
+  background: var(--pagi-done);
+  color: var(--pagi-paper);
+}
+
+.pagi-power-icon svg,
+.pagi-check {
+  width: 20px;
+  height: 20px;
+}
+
+.pagi-check {
+  color: var(--pagi-done);
+  vertical-align: middle;
+}
+
+.pagi-power-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.pagi-power-text small {
+  color: var(--pagi-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.pagi-items {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pagi-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 72px;
+  border: 2px solid var(--pagi-item-border);
+  border-radius: 14px;
+  background: var(--pagi-paper);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.pagi-item small {
+  color: var(--pagi-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.pagi-item[aria-pressed="true"] {
+  border-color: var(--pagi-done);
+  background: var(--pagi-item-on);
+}
+
+.pagi-words {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pagi-word {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pagi-word);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.pagi-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .pagi-action {
-  flex: 1;
   min-height: 46px;
-  padding: 8px 14px;
+  padding: 8px 6px;
   border: 2px solid var(--pagi-ink);
   border-radius: 14px;
   background: var(--pagi-paper);
@@ -386,6 +656,19 @@
   }
 }
 
+@keyframes pagi-groei {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.35);
+  }
+  70% {
+    transform: scale(0.9);
+  }
+}
+
 @keyframes pagi-bubble-in {
   from {
     opacity: 0;
@@ -400,10 +683,28 @@
   }
 }
 
+@media (pointer: coarse) {
+  .pagi-action,
+  .pagi-item {
+    min-height: 76px;
+  }
+
+  .pagi-tab {
+    min-height: 48px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pagi *,
   .pagi *::-webkit-progress-value {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* TellTale: the recommended story is on the left of the screen, so a sitting Pagi talks to his right. */
+.pagi[data-placement="sitting"] .pagi-bubble-text {
+  right: auto;
+  left: calc(100% + 8px);
+  border-radius: 4px 18px 18px 18px;
 }

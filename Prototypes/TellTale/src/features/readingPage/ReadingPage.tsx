@@ -39,6 +39,8 @@ import {
 } from '../../engine/story'
 import { demoMode, useDemo } from '../../demo/demoMode'
 import { emitPagiEvent } from '../../pagi/bus'
+import type { Structure } from '../../pagi/types'
+import type { TextStructure } from '../../types/story'
 import { ambience, soundscapeFor } from '../../ui/ambience'
 import { ScenePicture } from '../../ui/ScenePicture'
 import PuzzleView from '../PuzzleView'
@@ -48,6 +50,14 @@ import { Paragraphs } from './ReadingText'
 import { useStoryProgress } from './hooks/useStoryProgress'
 import type { OpenWord, ReadingPageProps } from './reading-page.types'
 import './reading-page.css'
+
+/** TellTale's text structures, in the words Pagi uses for them. */
+const pagiStructure: Record<TextStructure, Structure> = {
+  'oorzaak-gevolg': 'oorzaak',
+  tijdvolgorde: 'tijd',
+  vergelijken: 'vergelijk',
+  'probleem-oplossing': 'probleem',
+}
 
 function ReadingPage({ story, reader, sound, startAt, onBack }: ReadingPageProps) {
   const {
@@ -84,10 +94,11 @@ function ReadingPage({ story, reader, sound, startAt, onBack }: ReadingPageProps
   const [nudge, setNudge] = useState<'question' | 'next' | null>(null)
   const pageStart = useRef(0)
 
-  // Pagi greets the reader by name when the story opens.
+  // Opening a story starts a lesson for Pagi (a new kind of text makes him curious); then he greets the reader.
   useEffect(() => {
+    emitPagiEvent('lesson_started', { genre: story.category })
     emitPagiEvent('story_started', { name: reader })
-  }, [reader])
+  }, [story.category, reader])
   const recorded = useRef(false)
 
   useEffect(() => {
@@ -127,7 +138,9 @@ function ReadingPage({ story, reader, sound, startAt, onBack }: ReadingPageProps
   useEffect(() => {
     if (!log || recorded.current) return
     recorded.current = true
-    emitPagiEvent('story_ended', { secret: hasSecret })
+    // A finished story is a finished lesson for Pagi: stars, a comparison with last time, maybe growth.
+    emitPagiEvent('lesson_finished')
+    if (hasSecret) emitPagiEvent('secret_ending')
     recordRead(story.id, { score: points, total, secretEnding: hasSecret, variants: playthrough, rereads: rereads.length, log })
   }, [log, points, total, story, playthrough, hasSecret, rereads])
 
@@ -403,7 +416,15 @@ function ReadingPage({ story, reader, sound, startAt, onBack }: ReadingPageProps
                     <Paragraphs
                       text={render(currentNode.text)}
                       marking={{ nodeId: currentNodeId, marks, highlighter, onToggle: toggleMark }}
-                      wordHelp={{ words: story.words, open: openWord, onOpen: setOpenWord }}
+                      wordHelp={{
+                        words: story.words,
+                        open: openWord,
+                        onOpen: word => {
+                          setOpenWord(word)
+                          // A word the child looked up goes into Pagi's word book.
+                          if (word) emitPagiEvent('word_tapped', { word: word.text })
+                        },
+                      }}
                       revealed={revealed}
                     />
                     {!allRevealed && (
@@ -477,7 +498,10 @@ function ReadingPage({ story, reader, sound, startAt, onBack }: ReadingPageProps
                     onPick={sentence => {
                       setProof({ ...proof, picked: sentence })
                       // Pagi cheers for real proof; a wrong sentence only gets a tip, nothing is lost.
-                      emitPagiEvent(sentence === variant?.clue ? 'evidence_found' : 'evidence_missed', { signal: '' })
+                      if (currentNode.kind === 'decision') {
+                        const structure = pagiStructure[currentNode.structure]
+                        emitPagiEvent(sentence === variant?.clue ? 'evidence_found' : 'evidence_missed', { signal: '', structure })
+                      }
                     }}
                     onDone={() => commitChoice(proof.choiceIndex, proof.picked === variant?.clue)}
                   />

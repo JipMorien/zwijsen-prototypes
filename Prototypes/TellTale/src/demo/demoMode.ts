@@ -7,7 +7,7 @@ import type { Story } from '../types/story'
  */
 const DEMO_KEY = 'telltale-demo'
 /** What "Nieuw kind" clears: the reading progress, the reader's name and Pagi. Sound and demo mode stay. */
-const CHILD_KEYS = ['telltale-progress-v1', 'telltale-reader', 'pagi-state-v1']
+const CHILD_KEYS = ['telltale-progress-v1', 'telltale-reader', 'pagi-state-v2']
 
 function readDemoSwitch(): boolean {
   if (typeof window === 'undefined') return false

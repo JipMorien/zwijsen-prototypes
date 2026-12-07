@@ -69,7 +69,12 @@ function HomePage({ stories, name, onNameChange, onSelectStory, onTeacher }: Hom
         {stories.map(story => {
           const result = progress[story.id]
           return (
-            <article className={`book ${story.available ? '' : 'book-disabled'}`} key={story.id}>
+            <article
+              className={`book ${story.available ? '' : 'book-disabled'}`}
+              key={story.id}
+              // A hungry Pagi sits on the first story you can read, and beckons.
+              data-pagi-perch={story.id === stories.find(candidate => candidate.available)?.id ? 'recommend' : undefined}
+            >
               <div className="book-cover">
                 <div className="book-cover-top">
                   <span className="level-badge">{story.level}</span>

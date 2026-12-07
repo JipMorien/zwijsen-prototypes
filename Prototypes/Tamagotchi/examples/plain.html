@@ -13,13 +13,31 @@
   </head>
   <body>
     <p>Een gewone pagina zonder React. Pagi komt uit één scriptbestand.</p>
+    <button onclick="Pagi.emit('lesson_started', { genre: 'informatief' })">
+      lesson_started
+    </button>
     <button onclick="Pagi.emit('page_opened')">page_opened</button>
     <button onclick="Pagi.emit('page_read')">page_read</button>
-    <button onclick="Pagi.emit('evidence_found', { signal: 'omdat' })">
+    <button onclick="Pagi.emit('word_tapped', { word: 'roestig' })">
+      word_tapped
+    </button>
+    <button
+      onclick="
+        Pagi.emit('evidence_found', { signal: 'omdat', structure: 'oorzaak' })
+      "
+    >
       evidence_found
     </button>
-    <button onclick="Pagi.emit('evidence_missed', { signal: 'omdat' })">
+    <button
+      onclick="
+        Pagi.emit('evidence_missed', { signal: 'omdat', structure: 'oorzaak' })
+      "
+    >
       evidence_missed
+    </button>
+    <button onclick="Pagi.emit('lesson_finished')">lesson_finished</button>
+    <button onclick="Pagi.emit('profile_set', { profile: 'hulp' })">
+      profile_set hulp
     </button>
     <button onclick="Pagi.emit('quiet', { on: true })">quiet aan</button>
     <button onclick="Pagi.emit('quiet', { on: false })">quiet uit</button>
@@ -30,6 +48,7 @@
       Pagi.emit("structure_question", {
         question: "Waarom dacht Sam dat de sleutel van de kist op zolder was?",
         signal: "omdat",
+        structure: "oorzaak",
       });
     </script>
   </body>

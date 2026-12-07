@@ -2,13 +2,19 @@ import { useCallback, useEffect, useReducer, useRef } from "react";
 import type { KeyboardEvent } from "react";
 import { listenForPagiEvents } from "../bus";
 import { copy } from "../copy";
-import { moodOf, reducer } from "../reducer";
+import { moodOf, reducer, wantsToBeckon } from "../reducer";
 import { restoreState, toSavedState, type PagiStorage } from "../storage";
-import type { Animation, PagiAction, PagiState } from "../types";
+import type {
+  Animation,
+  PagiAction,
+  PagiState,
+  PanelAction,
+  Profile,
+} from "../types";
 import { Avatar } from "./Avatar";
 import { Bubble } from "./Bubble";
 import { Panel } from "./Panel";
-import { usePlacement } from "./usePlacement";
+import { usePlacement, type Perch } from "./usePlacement";
 
 interface Screen {
   state: PagiState;
@@ -24,6 +30,11 @@ interface TimedAction {
   now: number;
 }
 
+interface PagiProps {
+  storage: PagiStorage;
+  profile: Profile;
+}
+
 function advance(screen: Screen, { action, now }: TimedAction): Screen {
   const result = reducer(screen.state, action, now);
   return {
@@ -36,23 +47,31 @@ function advance(screen: Screen, { action, now }: TimedAction): Screen {
   };
 }
 
-function openScreen(storage: PagiStorage): Screen {
+function openScreen({ storage, profile }: PagiProps): Screen {
   return {
-    state: restoreState(storage.load()),
+    state: restoreState(storage.load(), profile),
     sayId: 0,
     animationId: 0,
     actionCount: 0,
   };
 }
 
-export function Pagi({ storage }: { storage: PagiStorage }) {
-  const [screen, dispatch] = useReducer(advance, storage, openScreen);
+function perchFor(state: PagiState): Perch | null {
+  if (state.panelOpen) return null;
+  if (state.view === "reading") return "reading";
+  if (wantsToBeckon(state)) return "recommend";
+  return null;
+}
+
+export function Pagi({ storage, profile }: PagiProps) {
+  const [screen, dispatch] = useReducer(
+    advance,
+    { storage, profile },
+    openScreen,
+  );
   const { state } = screen;
   const avatarButton = useRef<HTMLButtonElement>(null);
-  const placement = usePlacement(
-    state.view === "reading" && !state.panelOpen,
-    screen.actionCount,
-  );
+  const placement = usePlacement(perchFor(state), screen.actionCount);
 
   const send = useCallback(
     (action: PagiAction) => dispatch({ action, now: Date.now() }),
@@ -84,8 +103,7 @@ export function Pagi({ storage }: { storage: PagiStorage }) {
       {state.panelOpen && (
         <Panel
           state={state}
-          onFeed={() => send({ type: "feed" })}
-          onPet={() => send({ type: "pet" })}
+          send={(action: PanelAction) => send(action)}
           onClose={closePanel}
         />
       )}
@@ -102,7 +120,13 @@ export function Pagi({ storage }: { storage: PagiStorage }) {
           className="pagi-jump"
           data-animation={screen.animation}
         >
-          <Avatar mood={moodOf(state)} lookingDown={placement !== null} />
+          <Avatar
+            mood={moodOf(state)}
+            lookingDown={placement !== null && state.view === "reading"}
+            stage={state.stage}
+            worn={state.worn}
+            powers={state.powers}
+          />
         </span>
       </button>
     </div>

@@ -4,16 +4,19 @@ import { emitPagiEvent } from "./bus";
 import { Pagi } from "./components/Pagi";
 import styles from "./components/pagi.css?inline";
 import { localStorageAdapter, type PagiStorage } from "./storage";
+import type { Profile } from "./types";
 
 const HOST_STYLE =
   "position:fixed;inset:auto 0 0 auto;width:0;height:0;z-index:2147483647";
 
 export interface MountOptions {
   storage?: PagiStorage;
+  profile?: Profile;
 }
 
 export function mountPagi({
   storage = localStorageAdapter,
+  profile = "standaard",
 }: MountOptions = {}): () => void {
   const host = document.createElement("div");
   host.style.cssText = HOST_STYLE;
@@ -25,7 +28,7 @@ export function mountPagi({
   document.body.append(host);
 
   const root = createRoot(container);
-  flushSync(() => root.render(<Pagi storage={storage} />));
+  flushSync(() => root.render(<Pagi storage={storage} profile={profile} />));
   window.Pagi = { emit: emitPagiEvent };
 
   return () => {
