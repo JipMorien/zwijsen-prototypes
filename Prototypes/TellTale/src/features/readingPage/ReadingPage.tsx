@@ -6,32 +6,24 @@ import {
   Highlighter,
   Lightbulb,
   Lock,
-  Moon,
-  NotebookPen,
   RotateCcw,
-  Sun,
   Sparkles,
-  Sunset,
   TrendingUp,
-  X,
 } from 'lucide-react'
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
-import { loadProgress, recordRead, type StoryProgress } from '../engine/progress'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { recordRead } from '../../engine/progress'
 import {
-  activeTraces,
   clueMarked,
   duskLevel,
   INK_PER_PAGE,
   inkLeft,
   markAccuracy,
-  splitSentences,
-  timeOfDay,
+  paragraphsOf,
   type Mark,
-} from '../engine/reading'
+} from '../../engine/reading'
 import {
   bestScore,
   collectFlags,
-  createPlaythrough,
   decisionCount,
   decisionNode,
   fittingChoice,
@@ -40,250 +32,27 @@ import {
   renderText,
   score,
   storyVars,
-  type Decision,
-  type Playthrough,
-} from '../engine/story'
-import { splitWords } from '../engine/puzzle'
-import type { Illustration, Story, WordHelp } from '../types/story'
-import { ambience, soundscapeFor } from '../ui/ambience'
-import { IllustrationIcon, Scene } from '../ui/illustrations'
-import PuzzleView from './PuzzleView'
-
-type ReadingPageProps = {
-  story: Story
-  /** The name the child gave, used for {naam} in the story. */
-  reader: string
-  /** Background sound per scene, off unless the child turned it on. */
-  sound: boolean
-  onBack: () => void
-}
-
-type Marking = {
-  nodeId: string
-  marks: Mark[]
-  highlighter: boolean
-  onToggle: (text: string) => void
-}
-
-type WordHelpProps = {
-  words: WordHelp[]
-  open: OpenWord | null
-  onOpen: (word: OpenWord | null) => void
-}
-
-function paragraphsOf(text: string): string[] {
-  return text.split(/\n{2,}/)
-}
-
-/** The difficult word the child tapped, and in which paragraph, so the explanation shows there. */
-type OpenWord = { help: WordHelp; text: string; paragraph: number }
-
-/**
- * Story text. With marking, it is split into sentences the child can mark with the highlighter,
- * and difficult words get a dotted line and can be tapped for an explanation.
- */
-function Paragraphs({
-  text,
-  marking,
-  wordHelp,
-  revealed = Infinity,
-}: {
-  text: string
-  marking?: Marking
-  wordHelp?: WordHelpProps
-  /** How many paragraphs are shown so far; the text is revealed paragraph by paragraph. */
-  revealed?: number
-}) {
-  return (
-    <div className={`story-text ${marking?.highlighter ? 'is-highlighting' : ''}`}>
-      {paragraphsOf(text).slice(0, revealed).map((paragraph, index) => (
-        <div key={index} className="paragraph">
-          <p>
-            {marking
-              ? splitSentences(paragraph).map((sentence, i) => (
-                  <Sentence key={i} text={sentence} marking={marking} wordHelp={wordHelp} paragraph={index} />
-                ))
-              : paragraph}
-          </p>
-          {wordHelp?.open?.paragraph === index && <WordCard word={wordHelp.open} onClose={() => wordHelp.onOpen(null)} />}
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function WordCard({ word, onClose }: { word: OpenWord; onClose: () => void }) {
-  return (
-    <div className="word-card" role="status">
-      <BookOpen size={20} aria-hidden="true" />
-      <p>
-        <strong>{word.text}</strong>
-        {word.help.meaning}
-      </p>
-      <button type="button" className="word-card-close" onClick={onClose} aria-label="Uitleg sluiten">
-        <X size={18} />
-      </button>
-    </div>
-  )
-}
-
-/** A sentence with its difficult words as small buttons. */
-function SentenceText({ text, wordHelp, paragraph }: { text: string; wordHelp?: WordHelpProps; paragraph: number }) {
-  if (!wordHelp) return <>{text}</>
-  return (
-    <>
-      {splitWords(text, wordHelp.words).map((piece, index) =>
-        piece.word ? (
-          <button
-            type="button"
-            key={index}
-            className={`word ${wordHelp.open?.text === piece.text ? 'is-open' : ''}`}
-            aria-expanded={wordHelp.open?.text === piece.text}
-            onClick={event => {
-              event.stopPropagation()
-              const isOpen = wordHelp.open?.text === piece.text && wordHelp.open.paragraph === paragraph
-              wordHelp.onOpen(isOpen ? null : { help: piece.word!, text: piece.text, paragraph })
-            }}
-            onKeyDown={event => event.stopPropagation()}
-          >
-            {piece.text}
-          </button>
-        ) : (
-          <span key={index}>{piece.text}</span>
-        ),
-      )}
-    </>
-  )
-}
-
-function Sentence({
-  text,
-  marking,
-  wordHelp,
-  paragraph,
-}: {
-  text: string
-  marking: Marking
-  wordHelp?: WordHelpProps
-  paragraph: number
-}) {
-  const marked = marking.marks.some(mark => mark.nodeId === marking.nodeId && mark.text === text)
-  const className = `sentence ${marked ? 'is-marked' : ''}`
-  const content = <SentenceText text={text} wordHelp={wordHelp} paragraph={paragraph} />
-  if (!marking.highlighter) {
-    return (
-      <>
-        <span className={className}>{content}</span>{' '}
-      </>
-    )
-  }
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== 'Enter' && event.key !== ' ') return
-    event.preventDefault()
-    marking.onToggle(text)
-  }
-  return (
-    <>
-      <span
-        className={className}
-        role="button"
-        tabIndex={0}
-        aria-pressed={marked}
-        onClick={() => marking.onToggle(text)}
-        onKeyDown={onKeyDown}
-      >
-        {content}
-      </span>{' '}
-    </>
-  )
-}
-
-/** The sentences the child marked so far, like a detective's notebook. */
-function Notebook({ marks }: { marks: Mark[] }) {
-  return (
-    <div className="notebook">
-      <h3>
-        <NotebookPen size={18} aria-hidden="true" />
-        Jouw speurdersboekje
-      </h3>
-      {marks.length === 0 ? (
-        <p className="notebook-empty">Nog leeg. Markeer een zin die belangrijk is, dan komt hij hier te staan.</p>
-      ) : (
-        <ul>
-          {marks.map(mark => (
-            <li key={`${mark.nodeId}-${mark.text}`}>
-              <span className="notebook-chapter">{mark.chapter}</span>
-              {mark.text.replace(/["“”]/g, '')}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  )
-}
-
-/** What the child carries along: the time of day and the traces earlier choices left behind. */
-function OnTheWay({ story, flags, dusk, rereads }: { story: Story; flags: Set<string>; dusk: number; rereads: number }) {
-  const traces = activeTraces(story, flags)
-  const SkyIcon = dusk < 0.55 ? Sun : dusk < 0.8 ? Sunset : Moon
-  return (
-    <section className="on-the-way" aria-label="Onderweg">
-      <h3>Onderweg</h3>
-      {story.dusk && (
-        <p className="sky-time">
-          <SkyIcon size={18} aria-hidden="true" />
-          {timeOfDay(dusk)}
-        </p>
-      )}
-      {traces.length === 0 ? (
-        <p className="trace-empty">Alles gaat nog goed.</p>
-      ) : (
-        <ul className="trace-list">
-          {traces.map(trace => (
-            <li key={trace.flag} className={`trace trace-${trace.tone}`}>
-              <IllustrationIcon name={trace.illustration} size={18} />
-              {trace.label}
-            </li>
-          ))}
-        </ul>
-      )}
-      {rereads > 0 && (
-        <p className="reread-count">
-          <RotateCcw size={16} aria-hidden="true" />
-          {rereads === 1 ? '1 keer teruggelezen' : `${rereads} keer teruggelezen`}
-        </p>
-      )}
-    </section>
-  )
-}
-
-/** Dots for the decisions so far: filled when a choice was made, not whether it was right. */
-function ChoiceDots({ made, total }: { made: number; total: number }) {
-  return (
-    <div className="choice-dots" role="img" aria-label={`Keuze ${made} van ${total}`}>
-      {Array.from({ length: total }, (_, index) => (
-        <span key={index} className={index < made ? 'is-made' : ''} />
-      ))}
-    </div>
-  )
-}
-
-function ChapterCard({ label, illustration, story }: { label: string; illustration: Illustration; story: Story }) {
-  return (
-    <div className="chapter-card">
-      <span className="chapter-name">{label}</span>
-      <Scene name={illustration} color={story.color} size="small" />
-    </div>
-  )
-}
+} from '../../engine/story'
+import { ambience, soundscapeFor } from '../../ui/ambience'
+import PuzzleView from '../PuzzleView'
+import { ChapterCard, ChoiceDots, Notebook, OnTheWay } from './ReadingPageParts'
+import { Paragraphs } from './ReadingText'
+import { useStoryProgress } from './hooks/useStoryProgress'
+import type { OpenWord, ReadingPageProps } from './reading-page.types'
+import './reading-page.css'
 
 function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
-  const [playthrough, setPlaythrough] = useState<Playthrough>(() =>
-    createPlaythrough(story, Math.random, loadProgress(story.id)?.lastVariants),
-  )
-  const [currentNodeId, setCurrentNodeId] = useState(story.startNode)
-  const [visited, setVisited] = useState<string[]>([story.startNode])
-  const [decisions, setDecisions] = useState<Decision[]>([])
+  const {
+    playthrough,
+    currentNodeId,
+    setCurrentNodeId,
+    visited,
+    setVisited,
+    decisions,
+    setDecisions,
+    previousRead,
+    restart,
+  } = useStoryProgress(story)
   const [marks, setMarks] = useState<Mark[]>([])
   const [highlighter, setHighlighter] = useState(true)
   /** Set when the child tries to mark a sentence without ink left. */
@@ -296,7 +65,6 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
   /** The decisions the child read again, once per re-read. A small mark on the journey, not a penalty. */
   const [rereads, setRereads] = useState<string[]>([])
   const [revealed, setRevealed] = useState(1)
-  const [previousRead, setPreviousRead] = useState<StoryProgress | undefined>(() => loadProgress(story.id))
   const recorded = useRef(false)
 
   const currentNode = story.nodes[currentNodeId]
@@ -376,11 +144,7 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
   }
 
   const restartStory = () => {
-    setPreviousRead(loadProgress(story.id))
-    setPlaythrough(createPlaythrough(story, Math.random, playthrough))
-    setCurrentNodeId(story.startNode)
-    setVisited([story.startNode])
-    setDecisions([])
+    restart()
     setMarks([])
     setShowEnding(false)
     setQuestionOpen(false)

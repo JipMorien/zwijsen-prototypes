@@ -8,6 +8,10 @@ export type Mark = {
   text: string
 }
 
+export function paragraphsOf(text: string): string[] {
+  return text.split(/\n{2,}/)
+}
+
 /**
  * Splits a paragraph into sentences. Only splits when the next sentence starts with a capital,
  * so `"Zoek je een kat?" vraagt hij.` stays one sentence.

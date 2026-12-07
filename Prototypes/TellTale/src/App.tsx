@@ -1,11 +1,12 @@
 import { House, Volume2, VolumeX } from 'lucide-react'
 import { useState } from 'react'
-import './App.css'
 import { READER_DEFAULT } from './engine/story'
 import { loadName, loadSound, saveName, saveSound } from './engine/settings'
-import HomePage from './features/Homepage'
-import ReadingPage from './features/ReadingPage'
+import HomePage from './features/home/Homepage'
+import ReadingPage from './features/readingPage/ReadingPage'
 import { getStoryById, stories } from './prototype-data/stories'
+import './styles/app-shell.css'
+import './styles/responsive.css'
 
 function App() {
   const [selectedStoryId, setSelectedStoryId] = useState<string | null>(null)

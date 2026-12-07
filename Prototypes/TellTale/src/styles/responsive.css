@@ -1,0 +1,131 @@
+@media (max-width: 760px) {
+  .topbar {
+    gap: 10px;
+    padding: 0 16px;
+  }
+
+  .topbar-crumb,
+  .topbar-sep,
+  .wordmark {
+    display: none;
+  }
+
+  .home-page {
+    padding: 28px 16px 48px;
+  }
+
+  .home-intro h1 {
+    font-size: 28px;
+  }
+
+  .reading-page {
+    padding: 20px 16px 48px;
+  }
+
+  .reading-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .reading-side {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .tool-button {
+    padding: 0 14px;
+  }
+
+  .on-the-way {
+    flex-basis: 100%;
+  }
+
+  .highlight-hint {
+    margin: 12px 20px 0;
+  }
+
+  .chapter-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: fit-content;
+    padding: 6px 14px 6px 6px;
+  }
+
+  .chapter-card .scene {
+    width: 52px;
+    order: -1;
+  }
+
+  .chapter-card .scene-doodle {
+    display: none;
+  }
+
+  .chapter-name {
+    margin: 0;
+    font-size: 20px;
+  }
+
+  .paper > h1,
+  .paper-head {
+    padding: 24px 20px 0;
+  }
+
+  .paper h1 {
+    font-size: 24px;
+  }
+
+  .story-text {
+    padding: 16px 20px 24px;
+    font-size: 18px;
+  }
+
+  .decision {
+    padding: 22px 20px 28px;
+  }
+
+  .choice-list button {
+    font-size: 17px;
+  }
+
+  .journey {
+    padding: 0 20px 20px;
+  }
+
+  .paper-footer {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 760px) {
+  .ink-message {
+    margin: 12px 20px 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .puzzle {
+    padding: 22px 20px 28px;
+  }
+}
+
+@media (max-width: 760px) {
+  .reread-hint {
+    margin: 12px 20px 0;
+  }
+
+  .reveal-more {
+    padding: 0 20px 20px;
+  }
+}
+
+@media (max-width: 760px) {
+  /* The wordmark is hidden here, so the sound button moves to the right itself */
+  .sound-button {
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+}

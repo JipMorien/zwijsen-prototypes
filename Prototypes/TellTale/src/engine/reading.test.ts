@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { stories } from '../prototype-data/stories'
-import { activeTraces, clueMarked, duskLevel, INK_PER_PAGE, inkLeft, markAccuracy, splitSentences, type Mark } from './reading'
+import { activeTraces, clueMarked, duskLevel, INK_PER_PAGE, inkLeft, markAccuracy, paragraphsOf, splitSentences, type Mark } from './reading'
 import { correctPlaces, shuffledOrder, splitWords } from './puzzle'
 import { renderText, storyVars, type Decision } from './story'
 
 const mark = (text: string, nodeId = 'n'): Mark => ({ nodeId, chapter: '', text })
+
+describe('reading text helpers', () => {
+  it('splits paragraphs on blank lines', () => {
+    expect(paragraphsOf('Eerste alinea.\n\nTweede alinea.')).toEqual(['Eerste alinea.', 'Tweede alinea.'])
+  })
+})
 
 describe('splitSentences', () => {
   it('splits on full stops, question and exclamation marks', () => {
