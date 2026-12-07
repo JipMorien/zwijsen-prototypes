@@ -26,8 +26,14 @@ export type StoryChoice = {
 export type DecisionVariant = {
   /** Index of the choice that fits the text in this variant. */
   fits: number
-  /** The sentence from the rendered text that holds the answer. Shown in the recap at the end. */
+  /** The sentence from the rendered text that holds the answer. The child picks it as proof ("Hoe weet je dat?"). */
   clue: string
+  /**
+   * Two sentences from the same text that look like they could help but do not prove the choice that
+   * fits. They are shown next to the clue when the child is asked for proof. Never use a sentence that
+   * also proves the answer.
+   */
+  decoys: [string, string]
   /** Values for {key} markers anywhere in the story. Every variant of a decision has the same keys. */
   vars: Record<string, string>
 }
@@ -126,11 +132,18 @@ export type PuzzleNode = BaseNode & {
 
 export type StoryNode = DecisionNode | PassageNode | PuzzleNode | FinaleNode
 
-/** A difficult word with a short explanation. The child taps the word in the text to see it. */
+/** Pictures for concrete words in the word help (see ui/wordPictures). */
+export type WordPicture = 'meel' | 'varens' | 'stapstenen' | 'moeras' | 'leuning' | 'mos' | 'braamstruik' | 'doornen' | 'onweer'
+
+/**
+ * A difficult word the child can tap. A concrete word gets a picture with a short line;
+ * an abstract word gets a short description only.
+ */
 export type WordHelp = {
   /** The forms that appear in the text, e.g. ['rot', 'rotte']. */
   forms: string[]
   meaning: string
+  picture?: WordPicture
 }
 
 export type StoryEnding = {

@@ -1,3 +1,5 @@
+import { addSkills, skillGains, type ReadLog, type Skills } from './readLog'
+
 /** What a child has achieved in one story, kept in this browser only. */
 export type StoryProgress = {
   bestScore: number
@@ -9,7 +11,14 @@ export type StoryProgress = {
   lastRereads?: number
   /** Variants of the last read, so the next read can use different ones. */
   lastVariants?: Record<string, number>
+  /** How often each text structure was read well, over all reads. Shown to the child as balloons. */
+  skills?: Skills
+  /** Every finished read, newest last, for the teacher view. */
+  reads?: ReadLog[]
 }
+
+/** Older reads are dropped after this many, to keep storage small. */
+export const MAX_READS = 50
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>
 
@@ -39,7 +48,7 @@ export function loadProgress(storyId: string, storage = browserStorage()): Story
 /** Records a finished read and returns the updated progress. Fails quietly when storage is unavailable. */
 export function recordRead(
   storyId: string,
-  result: { score: number; total: number; secretEnding: boolean; variants?: Record<string, number>; rereads?: number },
+  result: { score: number; total: number; secretEnding: boolean; variants?: Record<string, number>; rereads?: number; log?: ReadLog },
   storage = browserStorage(),
 ): StoryProgress {
   const all = loadAllProgress(storage)
@@ -52,6 +61,8 @@ export function recordRead(
     secretEndingFound: (previous?.secretEndingFound ?? false) || result.secretEnding,
     lastVariants: result.variants,
     ...(result.rereads !== undefined && { lastRereads: result.rereads }),
+    skills: result.log ? addSkills(previous?.skills, skillGains(result.log)) : previous?.skills,
+    reads: result.log ? [...(previous?.reads ?? []), result.log].slice(-MAX_READS) : previous?.reads,
   }
   try {
     storage?.setItem(KEY, JSON.stringify({ ...all, [storyId]: updated }))
@@ -59,4 +70,13 @@ export function recordRead(
     // Private mode or blocked storage: progress just isn't kept.
   }
   return updated
+}
+
+/** Removes all saved progress, e.g. from the teacher view before a new demo. */
+export function clearProgress(storage: Pick<Storage, 'removeItem'> | undefined = browserStorage() as Storage | undefined): void {
+  try {
+    storage?.removeItem(KEY)
+  } catch {
+    // Nothing to clear when storage is unavailable.
+  }
 }

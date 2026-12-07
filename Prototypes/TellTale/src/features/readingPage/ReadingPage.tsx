@@ -1,10 +1,12 @@
 import {
   BookOpen,
+  Check,
   ChevronDown,
   ChevronRight,
   Droplet,
+  Hourglass,
   Highlighter,
-  LifeBuoy,
+  Search,
   Lock,
   RotateCcw,
   Sparkles,
@@ -13,30 +15,34 @@ import {
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { clueParagraph, speurTips } from '../../engine/help'
 import { recordRead } from '../../engine/progress'
+import { addSkills, buildReadLog, skillGains } from '../../engine/readLog'
 import {
-  clueMarked,
   duskLevel,
   INK_PER_PAGE,
   inkLeft,
   markAccuracy,
   paragraphsOf,
+  readingTooFast,
   type Mark,
 } from '../../engine/reading'
 import {
   bestScore,
   collectFlags,
   decisionCount,
-  decisionNode,
   fittingChoice,
   nextAfterChoice,
   pickEnding,
+  proofOptions,
   renderText,
   score,
   storyVars,
 } from '../../engine/story'
+import { emitPagiEvent } from '../../pagi/bus'
 import { ambience, soundscapeFor } from '../../ui/ambience'
+import { ScenePicture } from '../../ui/ScenePicture'
 import PuzzleView from '../PuzzleView'
-import { ChapterCard, ChoiceDots, HelpPanel, Notebook, OnTheWay } from './ReadingPageParts'
+import { Balloons } from './Balloons'
+import { ChoiceDots, HelpPanel, Notebook, OnTheWay } from './ReadingPageParts'
 import { Paragraphs } from './ReadingText'
 import { useStoryProgress } from './hooks/useStoryProgress'
 import type { OpenWord, ReadingPageProps } from './reading-page.types'
@@ -69,7 +75,20 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
   /** Help steps opened on this page: the reading tip while reading, two steps at the question. */
   const [readingHelp, setReadingHelp] = useState(0)
   const [questionHelp, setQuestionHelp] = useState(0)
+  /** "Hoe weet je dat?": after a choice that fits, the child picks the sentence that proves it. */
+  const [proof, setProof] = useState<{ choiceIndex: number; picked: string | null } | null>(null)
+  /** Pages finished much faster than they can be read. The gentle nudge shows once per page. */
+  const [rushed, setRushed] = useState<string[]>([])
+  /** What the child wanted to do when the nudge came up: open the question, or go on. */
+  const [nudge, setNudge] = useState<'question' | 'next' | null>(null)
+  const pageStart = useRef(0)
   const recorded = useRef(false)
+
+  useEffect(() => {
+    pageStart.current = performance.now()
+    // Pagi (Tamagotchi) starts its own reading timer: a page read calmly earns him a word bite.
+    emitPagiEvent('page_opened')
+  }, [currentNodeId])
 
   const currentNode = story.nodes[currentNodeId]
   const total = decisionCount(story)
@@ -94,11 +113,16 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
   }, [sound, soundscape])
   useEffect(() => () => ambience.stop(), [])
 
+  // What happened in this read, for the teacher view and the child's balloons.
+  const log = ending
+    ? buildReadLog(story, { playthrough, decisions, marks, rereads, rushed, ending: ending.title, secretEnding: hasSecret })
+    : null
+
   useEffect(() => {
-    if (!ending || recorded.current) return
+    if (!log || recorded.current) return
     recorded.current = true
-    recordRead(story.id, { score: points, total, secretEnding: hasSecret, variants: playthrough, rereads: rereads.length })
-  }, [ending, points, total, story, playthrough, hasSecret, rereads])
+    recordRead(story.id, { score: points, total, secretEnding: hasSecret, variants: playthrough, rereads: rereads.length, log })
+  }, [log, points, total, story, playthrough, hasSecret, rereads])
 
   const goTo = (nodeId: string | undefined) => {
     if (!nodeId || !story.nodes[nodeId]) return
@@ -111,6 +135,36 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
     setRevealed(1)
     setReadingHelp(0)
     setQuestionHelp(0)
+    setProof(null)
+    setNudge(null)
+  }
+
+  /**
+   * Before the question opens or the story goes on: a page finished far faster than it can be read
+   * gets one friendly nudge. No timer, no blocking: the child can always say they did read it.
+   */
+  const finishPage = (next: 'question' | 'next', go: () => void, now: number) => {
+    const seconds = (now - pageStart.current) / 1000
+    const firstRead = !rereads.includes(currentNodeId)
+    if (currentNode && firstRead && !rushed.includes(currentNodeId) && readingTooFast(render(currentNode.text), seconds)) {
+      setRushed(previous => [...previous, currentNodeId])
+      setNudge(next)
+      return
+    }
+    go()
+  }
+
+  const openQuestion = () => {
+    emitPagiEvent('page_read')
+    setNudge(null)
+    setQuestionOpen(true)
+  }
+
+  const goOn = () => {
+    if (!currentNode) return
+    emitPagiEvent('page_read')
+    if (currentNode.kind === 'finale') setShowEnding(true)
+    else if (currentNode.kind === 'passage' || currentNode.kind === 'puzzle') goTo(currentNode.next)
   }
 
   /** Shows the next paragraph and scrolls it into view. */
@@ -124,15 +178,23 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
   /** The text comes back, all at once, and it gets a little later in the story. */
   const reread = () => {
     setRereads(previous => [...previous, currentNodeId])
+    emitPagiEvent('page_opened')
     setQuestionOpen(false)
     setRevealed(Infinity)
     setOpenWord(null)
   }
 
+  /** A choice that fits asks for proof first; a choice that does not fit goes straight to its detour. */
   const choose = (choiceIndex: number) => {
     if (currentNode?.kind !== 'decision') return
+    if (choiceIndex === fittingChoice(story, currentNodeId, playthrough)) setProof({ choiceIndex, picked: null })
+    else commitChoice(choiceIndex, undefined)
+  }
+
+  const commitChoice = (choiceIndex: number, evidence: boolean | undefined) => {
     const fitsText = choiceIndex === fittingChoice(story, currentNodeId, playthrough)
-    setDecisions(previous => [...previous, { nodeId: currentNodeId, choiceIndex, fitsText, help: questionHelp }])
+    const decision = { nodeId: currentNodeId, choiceIndex, fitsText, help: questionHelp, evidence, rushed: rushed.includes(currentNodeId) }
+    setDecisions(previous => [...previous, decision])
     goTo(nextAfterChoice(story, currentNodeId, choiceIndex, playthrough))
   }
 
@@ -158,9 +220,12 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
     setOpenWord(null)
     setPuzzleSolved(false)
     setRereads([])
+    setRushed([])
     setRevealed(1)
     setReadingHelp(0)
     setQuestionHelp(0)
+    setProof(null)
+    setNudge(null)
     recorded.current = false
   }
 
@@ -168,9 +233,11 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
   const paragraphCount = currentNode ? paragraphsOf(render(currentNode.text)).length : 0
   const allRevealed = revealed >= paragraphCount
   const rereadingNow = !questionOpen && rereads.includes(currentNodeId)
+  const variant = currentNode?.kind === 'decision' ? currentNode.variants[playthrough[currentNodeId] ?? 0] : null
+  const proofChoices = variant ? proofOptions(currentNodeId, variant) : []
   const questionHelpSteps = (() => {
     if (currentNode?.kind !== 'decision') return []
-    const variant = currentNode.variants[playthrough[currentNodeId] ?? 0]
+    if (!variant) return []
     const paragraph = clueParagraph(render(currentNode.text), variant.clue)
     const steps: { title: string; body: string; quote?: string }[] = [{ title: 'Denk na', body: speurTips[currentNode.structure].question }]
     if (paragraph) steps.push({ title: 'Lees dit stukje nog eens', body: 'Hier staat iets wat je helpt.', quote: paragraph })
@@ -195,23 +262,37 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
   if (ending) {
     const gained = previousRead ? points - previousRead.lastScore : 0
     const accuracy = markAccuracy(story, playthrough, marks)
+    const gains = log ? skillGains(log) : {}
+    const skills = addSkills(previousRead?.skills, gains)
     return (
       <main className={pageClass} style={pageStyle}>
         <div className="reading-layout">
           <aside className="reading-side">
-            <ChapterCard label="Einde" illustration={ending.illustration} story={story} />
             <OnTheWay story={story} flags={flags} dusk={dusk} rereads={rereads.length} showEmpty />
           </aside>
 
           <div className="reading-main">
             <article className="paper">
-              <h1>{ending.title}</h1>
-              <Paragraphs text={render(ending.text)} />
+              <div className="paper-head">
+                <div>
+                  <span className="paper-chapter">Het einde</span>
+                  <h1>{ending.title}</h1>
+                </div>
+              </div>
+              <div className="story-body">
+                <Paragraphs text={render(ending.text)} />
+                <ScenePicture name={ending.illustration} color={story.color} dusk={dusk} className="story-picture" />
+              </div>
             </article>
 
+            {/* For the child: what they can do, as balloons that grow. The details are in the teacher view. */}
             <section className="paper result">
               <div className="result-head">
-                <h2>Jouw tocht</h2>
+                <h2>Jouw speurballonnen</h2>
+                <p className="result-intro">Elke keer dat je goed leest, groeit een ballon.</p>
+              </div>
+              <Balloons skills={skills} gains={gains} />
+              <div className="result-praise">
                 {gained > 0 && (
                   <p className="praise">
                     <TrendingUp size={18} aria-hidden="true" />
@@ -221,71 +302,21 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
                 {accuracy.onClue > 0 && (
                   <p className="praise">
                     <Highlighter size={18} aria-hidden="true" />
-                    {accuracy.onClue === accuracy.marked
-                      ? 'Knap gekozen met je markeerstift: je markeerde precies de belangrijke zinnen.'
-                      : 'Met je markeerstift vond je belangrijke zinnen.'}
+                    Knap gekozen met je markeerstift!
                   </p>
                 )}
-                {!hasSecret && (
+                {hasSecret ? (
+                  <p className="praise">
+                    <Sparkles size={18} aria-hidden="true" />
+                    Je vond het geheime einde!
+                  </p>
+                ) : (
                   <p className="secret-hint">
                     <Lock size={18} aria-hidden="true" />
-                    Er is nog een geheim einde. Lees opnieuw: de aanwijzingen zijn dan anders.
+                    Er is nog een geheim einde. Lees het verhaal nog eens!
                   </p>
                 )}
               </div>
-
-              {/* The journey: what happened at every choice, told as part of the story, not as right or wrong */}
-              <ol className="journey">
-                {decisions.map(decision => {
-                  const node = decisionNode(story, decision.nodeId)
-                  if (!node) return null
-                  const variant = node.variants[playthrough[decision.nodeId] ?? 0]
-                  const marked = clueMarked(variant.clue, marks, decision.nodeId)
-                  // The title of what happened next; if the story went straight on, the chapter's own title
-                  const after = story.nodes[visited[visited.indexOf(decision.nodeId) + 1]]
-                  const timesReread = rereads.filter(id => id === decision.nodeId).length
-                  return (
-                    <li key={decision.nodeId} className={decision.fitsText ? 'is-good' : ''}>
-                      <span className="journey-stop" aria-hidden="true">
-                        {decision.fitsText ? <Sparkles size={14} /> : null}
-                      </span>
-                      <div>
-                        <span className="journey-chapter">{node.chapter}</span>
-                        <strong>{render(after && (after.kind === 'passage' || after.kind === 'finale') ? after.title : node.title)}</strong>
-                        <p className="journey-choice">
-                          Je koos: {node.choices[decision.choiceIndex].text.toLowerCase()}
-                          {timesReread > 0 && (
-                            <span className="journey-reread" title="Je las dit stuk nog eens">
-                              <RotateCcw size={13} aria-hidden="true" />
-                              teruggelezen{timesReread > 1 && ` (${timesReread}×)`}
-                            </span>
-                          )}
-                          {(decision.help ?? 0) > 0 && (
-                            <span className="journey-reread" title="Je vroeg om hulp">
-                              <LifeBuoy size={13} aria-hidden="true" />
-                              met hulp
-                            </span>
-                          )}
-                        </p>
-                        {decision.fitsText && (
-                          <p className="journey-good">
-                            Goed gelezen!{marked && ' Je had de aanwijzing ook gemarkeerd.'}
-                          </p>
-                        )}
-                        {!decision.fitsText && (
-                          <details className="journey-peek">
-                            <summary>Wat stond er in de tekst?</summary>
-                            <p>
-                              <mark>{variant.clue}</mark>
-                            </p>
-                            {marked && <p className="journey-peek-note">Die zin had jij gemarkeerd. Lees hem nog eens rustig.</p>}
-                          </details>
-                        )}
-                      </div>
-                    </li>
-                  )
-                })}
-              </ol>
 
               <div className="paper-footer">
                 <button className="button-secondary" onClick={onBack}>
@@ -307,7 +338,6 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
     <main className={pageClass} style={pageStyle}>
       <div className="reading-layout">
         <aside className="reading-side">
-          <ChapterCard label={currentNode.chapter} illustration={currentNode.illustration} story={story} />
           <button
             className={`tool-button ${highlighter ? 'is-on' : ''}`}
             aria-pressed={highlighter}
@@ -328,7 +358,10 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
         <div className="reading-main">
           <article className="paper">
             <div className="paper-head">
-              <h1>{render(currentNode.title)}</h1>
+              <div>
+                <span className="paper-chapter">{currentNode.chapter}</span>
+                <h1>{render(currentNode.title)}</h1>
+              </div>
               <ChoiceDots made={decisions.length} total={total} />
             </div>
             {!questionOpen && (
@@ -351,20 +384,25 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
                     Je inkt is op. Tik op een gemarkeerde zin om hem weg te halen, dan kun je een andere kiezen.
                   </p>
                 )}
-                <Paragraphs
-                  text={render(currentNode.text)}
-                  marking={{ nodeId: currentNodeId, marks, highlighter, onToggle: toggleMark }}
-                  wordHelp={{ words: story.words, open: openWord, onOpen: setOpenWord }}
-                  revealed={revealed}
-                />
-                {!allRevealed && (
-                  <div className="reveal-more">
-                    <button type="button" onClick={revealMore}>
-                      Verder lezen
-                      <ChevronDown size={18} aria-hidden="true" />
-                    </button>
+                <div className="story-body">
+                  <div>
+                    <Paragraphs
+                      text={render(currentNode.text)}
+                      marking={{ nodeId: currentNodeId, marks, highlighter, onToggle: toggleMark }}
+                      wordHelp={{ words: story.words, open: openWord, onOpen: setOpenWord }}
+                      revealed={revealed}
+                    />
+                    {!allRevealed && (
+                      <div className="reveal-more">
+                        <button type="button" onClick={revealMore}>
+                          Verder lezen
+                          <ChevronDown size={18} aria-hidden="true" />
+                        </button>
+                      </div>
+                    )}
                   </div>
-                )}
+                  <ScenePicture name={currentNode.illustration} color={story.color} dusk={dusk} className="story-picture" />
+                </div>
               </>
             )}
 
@@ -376,10 +414,35 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
               />
             )}
 
-            {currentNode.kind === 'decision' && !questionOpen && allRevealed && (
+            {nudge && (
+              <div className="nudge" role="status">
+                <Hourglass size={22} aria-hidden="true" />
+                <div>
+                  <p className="nudge-title">Wacht even, dat ging wel heel snel!</p>
+                  <p>Zo snel kan bijna niemand lezen. Lees je het nog een keer rustig? Dan mis je niets.</p>
+                  <div className="nudge-buttons">
+                    <button
+                      type="button"
+                      className="button-primary"
+                      onClick={() => {
+                        setNudge(null)
+                        window.scrollTo({ top: 0, behavior: 'smooth' })
+                      }}
+                    >
+                      Ik lees het nog even
+                    </button>
+                    <button type="button" className="button-secondary" onClick={nudge === 'question' ? openQuestion : goOn}>
+                      Ik heb het gelezen
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {currentNode.kind === 'decision' && !questionOpen && allRevealed && !nudge && (
               <div className="paper-footer">
                 <span className="footer-note">Daarna verdwijnt de tekst.</span>
-                <button className="button-primary" onClick={() => setQuestionOpen(true)}>
+                <button className="button-primary" onClick={event => finishPage('question', openQuestion, event.timeStamp)}>
                   Klaar met lezen
                   <ChevronRight size={20} aria-hidden="true" />
                 </button>
@@ -390,6 +453,21 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
               <section className="decision is-open" aria-labelledby="decision-question">
                 <h2 id="decision-question">{currentNode.question}</h2>
                 {marks.length > 0 && <Notebook marks={marks} />}
+                {proof ? (
+                  <ProofStep
+                    chosen={currentNode.choices[proof.choiceIndex].text}
+                    options={proofChoices}
+                    clue={variant?.clue ?? ''}
+                    picked={proof.picked}
+                    onPick={sentence => {
+                      setProof({ ...proof, picked: sentence })
+                      // Pagi cheers for real proof; a wrong sentence only gets a tip, nothing is lost.
+                      emitPagiEvent(sentence === variant?.clue ? 'evidence_found' : 'evidence_missed', { signal: '' })
+                    }}
+                    onDone={() => commitChoice(proof.choiceIndex, proof.picked === variant?.clue)}
+                  />
+                ) : (
+                <>
                 <ul className="choice-list">
                   {currentNode.choices.map((choice, index) => (
                     <li key={`${currentNodeId}-${index}`}>
@@ -412,6 +490,8 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
                     onMore={() => setQuestionHelp(count => count + 1)}
                   />
                 </div>
+                </>
+                )}
               </section>
             )}
 
@@ -424,12 +504,12 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
               />
             )}
 
-            {allRevealed &&
+            {allRevealed && !nudge &&
               (currentNode.kind === 'passage' || currentNode.kind === 'finale' || (currentNode.kind === 'puzzle' && puzzleSolved)) && (
               <div className="paper-footer">
                 <button
                   className="button-primary"
-                  onClick={() => (currentNode.kind === 'finale' ? setShowEnding(true) : goTo(currentNode.next))}
+                  onClick={event => (currentNode.kind === 'puzzle' ? goOn() : finishPage('next', goOn, event.timeStamp))}
                 >
                   {currentNode.kind === 'finale' ? 'Hoe loopt het af?' : 'Lees verder'}
                   <ChevronRight size={20} aria-hidden="true" />
@@ -443,5 +523,63 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
   )
 }
 
+/** Drops quote marks around a sentence, so a line someone says reads as a plain sentence. */
+const plain = (sentence: string) => sentence.replace(/^[\s'"‘’“”„]+|[\s'"‘’“”„]+$/g, '')
+
+function ProofStep({
+  chosen,
+  options,
+  clue,
+  picked,
+  onPick,
+  onDone,
+}: {
+  chosen: string
+  options: string[]
+  clue: string
+  picked: string | null
+  onPick: (sentence: string) => void
+  onDone: () => void
+}) {
+  const right = picked === clue
+  return (
+    <div className="proof">
+      <p className="proof-chosen">
+        Je koos: <strong>{chosen}</strong>
+      </p>
+      <h3 className="proof-title">
+        <Search size={20} aria-hidden="true" />
+        Hoe weet je dat?
+      </h3>
+      <p className="proof-intro">Tik op de zin uit het verhaal die laat zien dat je keuze klopt.</p>
+      <ul className="proof-list">
+        {options.map(sentence => {
+          const state = picked === null ? '' : sentence === clue ? 'is-proof' : sentence === picked ? 'is-wrong' : 'is-faded'
+          return (
+            <li key={sentence}>
+              <button type="button" className={state} disabled={picked !== null} onClick={() => onPick(sentence)}>
+                {plain(sentence)}
+                {picked !== null && sentence === clue && <Check size={20} aria-hidden="true" />}
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+      {picked !== null && (
+        <div className={`proof-feedback ${right ? 'is-right' : 'is-wrong'}`} role="status">
+          {right ? (
+            <p>Goed bewezen! Precies die zin laat zien dat je keuze klopt.</p>
+          ) : (
+            <p>Je koos goed! Maar die zin bewijst het niet. De groene zin wel. Kijk maar wat daar staat.</p>
+          )}
+          <button type="button" className="button-primary" onClick={onDone}>
+            Lees verder
+            <ChevronRight size={20} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
 
 export default ReadingPage

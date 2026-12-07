@@ -164,15 +164,15 @@ describe('validateStory', () => {
         chapter: '',
         title: '',
         illustration: 'forest',
-        text: 'De sleutel ligt niet {niet}, maar {waar}.',
+        text: 'Mama zoekt de sleutel. Papa zoekt ook. De sleutel ligt niet {niet}, maar {waar}.',
         question: 'Waar?',
         choices: [
           { text: 'mat', keyword: 'mat', miss: 'mis' },
           { text: 'kast', keyword: 'kast', miss: 'mis' },
         ],
         variants: [
-          { fits: 0, clue: 'maar onder de mat.', vars: { niet: 'in de kast', waar: 'onder de mat' } },
-          { fits: 1, clue: 'maar in de kast.', vars: { niet: 'onder de mat', waar: 'in de kast' } },
+          { fits: 0, clue: 'maar onder de mat.', decoys: ['Mama zoekt de sleutel.', 'Papa zoekt ook.'], vars: { niet: 'in de kast', waar: 'onder de mat' } },
+          { fits: 1, clue: 'maar in de kast.', decoys: ['Mama zoekt de sleutel.', 'Papa zoekt ook.'], vars: { niet: 'onder de mat', waar: 'in de kast' } },
         ],
         onFit: 'end',
         structure: 'oorzaak-gevolg',
@@ -201,6 +201,14 @@ describe('validateStory', () => {
     const story = tiny()
     decision(story).variants[1].clue = 'De sleutel ligt op tafel.'
     expect(validateStory(story).join()).toContain('variant 2: de aanwijzing')
+  })
+
+  it('catches decoys that are missing, not in the text or the clue itself', () => {
+    const story = tiny()
+    decision(story).variants[0].decoys = ['Opa zoekt ook.', 'maar onder de mat.']
+    const problems = validateStory(story).join(' | ')
+    expect(problems).toContain('afleider "Opa zoekt ook." staat niet letterlijk')
+    expect(problems).toContain('is (een deel van) de aanwijzing')
   })
 
   it('catches variants with different variables', () => {

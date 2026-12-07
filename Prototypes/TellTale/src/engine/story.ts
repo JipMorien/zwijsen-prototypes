@@ -6,6 +6,29 @@ export type Decision = {
   fitsText: boolean
   /** How many help steps the child opened at this question (0 when no help was asked). */
   help?: number
+  /**
+   * "Hoe weet je dat?": whether the child picked the sentence that proves the choice. Only asked when
+   * the choice fits; undefined for a choice that does not fit (or older saved reads).
+   */
+  evidence?: boolean
+  /** Whether the child finished this page much faster than it can be read (see readingTooFast). */
+  rushed?: boolean
+}
+
+/** A choice that fits the text and was proven with the right sentence. Only these count for the score. */
+export function proven(decision: Pick<Decision, 'fitsText' | 'evidence'>): boolean {
+  return decision.fitsText && decision.evidence !== false
+}
+
+/**
+ * The sentences the child picks from for "Hoe weet je dat?": the clue and the two decoys, in an order
+ * that is the same every time for this decision but not always clue-first.
+ */
+export function proofOptions(nodeId: string, variant: { clue: string; decoys: [string, string] }): string[] {
+  const options = [variant.clue, ...variant.decoys]
+  const seed = [...nodeId].reduce((sum, char) => sum + char.charCodeAt(0), 0)
+  const shift = seed % options.length
+  return [...options.slice(shift), ...options.slice(0, shift)]
 }
 
 /** Which variant of each decision is used in this playthrough, by decision node id. */
@@ -84,7 +107,7 @@ export function renderText(text: string, vars: Record<string, string>, flags: Se
 }
 
 export function score(decisions: Decision[]): number {
-  return decisions.filter(decision => decision.fitsText).length
+  return decisions.filter(proven).length
 }
 
 /** The best ending the child's score reaches. */
@@ -191,6 +214,16 @@ export function validateStory(story: Story): string[] {
       if (!rendered.includes(variant.clue)) {
         problems.push(`${id} variant ${index + 1}: de aanwijzing staat niet letterlijk in de tekst`)
       }
+      // Proof step: two decoys that are really in the text, differ from the clue and from each other.
+      const decoys = variant.decoys ?? []
+      if (decoys.length !== 2) problems.push(`${id} variant ${index + 1}: er moeten precies 2 afleiders zijn`)
+      decoys.forEach(decoy => {
+        if (!rendered.includes(decoy)) problems.push(`${id} variant ${index + 1}: afleider "${decoy}" staat niet letterlijk in de tekst`)
+        if (decoy === variant.clue || decoy.includes(variant.clue) || variant.clue.includes(decoy)) {
+          problems.push(`${id} variant ${index + 1}: afleider "${decoy}" is (een deel van) de aanwijzing`)
+        }
+      })
+      if (decoys.length === 2 && decoys[0] === decoys[1]) problems.push(`${id} variant ${index + 1}: de afleiders zijn hetzelfde`)
       // Scan-proof: the text names every choice, so matching one word to a button gives nothing away.
       for (const choice of node.choices) {
         if (!rendered.toLowerCase().includes(choice.keyword.toLowerCase())) {

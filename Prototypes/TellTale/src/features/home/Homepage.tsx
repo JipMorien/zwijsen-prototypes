@@ -1,4 +1,4 @@
-import { BookOpen, ChevronRight, Clock, Gem, Lock, Pencil } from 'lucide-react'
+import { BookOpen, ChevronRight, Clock, Gem, GraduationCap, Lock, Pencil } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { loadAllProgress } from '../../engine/progress'
 import { MAX_NAME_LENGTH } from '../../engine/settings'
@@ -11,6 +11,7 @@ type HomePageProps = {
   name: string
   onNameChange: (name: string) => void
   onSelectStory: (id: string) => void
+  onTeacher: () => void
 }
 
 /** Asks the child's name once, so the characters in the story can talk to them. */
@@ -53,7 +54,7 @@ function NameForm({ name, onNameChange }: { name: string; onNameChange: (name: s
   )
 }
 
-function HomePage({ stories, name, onNameChange, onSelectStory }: HomePageProps) {
+function HomePage({ stories, name, onNameChange, onSelectStory, onTeacher }: HomePageProps) {
   const progress = loadAllProgress()
 
   return (
@@ -109,6 +110,11 @@ function HomePage({ stories, name, onNameChange, onSelectStory }: HomePageProps)
           )
         })}
       </div>
+
+      <button type="button" className="teacher-link" onClick={onTeacher}>
+        <GraduationCap size={16} aria-hidden="true" />
+        Voor de leerkracht
+      </button>
     </main>
   )
 }

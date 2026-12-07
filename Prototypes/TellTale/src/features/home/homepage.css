@@ -161,3 +161,25 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* A quiet link to the teacher view, out of the child's way */
+.teacher-link {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 6px;
+  margin-top: 32px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.teacher-link:hover {
+  color: var(--blue-dark);
+  text-decoration: underline;
+}

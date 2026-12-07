@@ -55,6 +55,19 @@ export function activeTraces(story: Story, flags: Set<string>): (Trace & { flag:
  * that did not fit the text costs extra time, and so does reading a part again. A perfect read
  * ends in the afternoon.
  */
+/** Seconds per word below which a page was not really read: about 240 words a minute, skimming speed. */
+export const RUSH_SECONDS_PER_WORD = 0.25
+
+export function wordCount(text: string): number {
+  return text.split(/\s+/).filter(word => /[\p{L}\p{N}]/u.test(word)).length
+}
+
+/** Whether a page with this text was finished faster than anyone can read it. Short texts never count. */
+export function readingTooFast(text: string, seconds: number): boolean {
+  const words = wordCount(text)
+  return words >= 30 && seconds < words * RUSH_SECONDS_PER_WORD
+}
+
 export function duskLevel(decisions: Decision[], total: number, rereads = 0): number {
   if (total === 0) return 0
   const misses = decisions.filter(decision => !decision.fitsText).length

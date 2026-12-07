@@ -154,7 +154,11 @@ function MatchPuzzle({ pairs, onSolved }: { pairs: { left: string; right: string
   const startDrag = (event: PointerEvent<HTMLButtonElement>, answer: number) => {
     if (event.button !== 0) return
     justDragged.current = false
-    event.currentTarget.setPointerCapture(event.pointerId)
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId)
+    } catch {
+      // No active pointer (a synthetic event): dragging still works without capture.
+    }
     setDrag({ answer, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY, moved: false })
   }
 

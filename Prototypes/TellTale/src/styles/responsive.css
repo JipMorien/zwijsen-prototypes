@@ -51,6 +51,35 @@
     margin: 12px 20px 16px;
   }
 
+  .nudge {
+    margin: 8px 20px 20px;
+  }
+
+  .proof-list button {
+    font-size: 19px;
+  }
+
+  .story-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .story-body .story-text {
+    padding-right: 20px;
+  }
+
+  .story-picture {
+    position: static;
+    order: -1;
+    margin: 16px 20px 0;
+    aspect-ratio: 16 / 7;
+  }
+
+  .story-picture .scene-picture-focus {
+    width: 72px;
+    height: 72px;
+    transform: translate(-50%, -55%);
+  }
+
   .chapter-card {
     display: flex;
     align-items: center;

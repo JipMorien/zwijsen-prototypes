@@ -2,6 +2,7 @@ import { BookOpen, X } from 'lucide-react'
 import type { KeyboardEvent } from 'react'
 import { splitWords } from '../../engine/puzzle'
 import { paragraphsOf, splitSentences } from '../../engine/reading'
+import { WordPictureImage } from '../../ui/wordPictures'
 import type { Marking, OpenWord, WordHelpProps } from './reading-page.types'
 
 /**
@@ -39,8 +40,12 @@ export function Paragraphs({
 
 function WordCard({ word, onClose }: { word: OpenWord; onClose: () => void }) {
   return (
-    <div className="word-card" role="status">
-      <BookOpen size={20} aria-hidden="true" />
+    <div className={`word-card ${word.help.picture ? 'has-picture' : ''}`} role="status">
+      {word.help.picture ? (
+        <WordPictureImage name={word.help.picture} label={`Plaatje: ${word.text}`} />
+      ) : (
+        <BookOpen size={20} aria-hidden="true" />
+      )}
       <p>
         <strong>{word.text}</strong>
         {word.help.meaning}
