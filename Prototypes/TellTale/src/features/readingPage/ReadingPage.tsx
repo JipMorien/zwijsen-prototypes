@@ -4,13 +4,14 @@ import {
   ChevronRight,
   Droplet,
   Highlighter,
-  Lightbulb,
+  LifeBuoy,
   Lock,
   RotateCcw,
   Sparkles,
   TrendingUp,
 } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { clueParagraph, speurTips } from '../../engine/help'
 import { recordRead } from '../../engine/progress'
 import {
   clueMarked,
@@ -35,7 +36,7 @@ import {
 } from '../../engine/story'
 import { ambience, soundscapeFor } from '../../ui/ambience'
 import PuzzleView from '../PuzzleView'
-import { ChapterCard, ChoiceDots, Notebook, OnTheWay } from './ReadingPageParts'
+import { ChapterCard, ChoiceDots, HelpPanel, Notebook, OnTheWay } from './ReadingPageParts'
 import { Paragraphs } from './ReadingText'
 import { useStoryProgress } from './hooks/useStoryProgress'
 import type { OpenWord, ReadingPageProps } from './reading-page.types'
@@ -65,6 +66,9 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
   /** The decisions the child read again, once per re-read. A small mark on the journey, not a penalty. */
   const [rereads, setRereads] = useState<string[]>([])
   const [revealed, setRevealed] = useState(1)
+  /** Help steps opened on this page: the reading tip while reading, two steps at the question. */
+  const [readingHelp, setReadingHelp] = useState(0)
+  const [questionHelp, setQuestionHelp] = useState(0)
   const recorded = useRef(false)
 
   const currentNode = story.nodes[currentNodeId]
@@ -105,6 +109,8 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
     setOpenWord(null)
     setPuzzleSolved(false)
     setRevealed(1)
+    setReadingHelp(0)
+    setQuestionHelp(0)
   }
 
   /** Shows the next paragraph and scrolls it into view. */
@@ -126,7 +132,7 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
   const choose = (choiceIndex: number) => {
     if (currentNode?.kind !== 'decision') return
     const fitsText = choiceIndex === fittingChoice(story, currentNodeId, playthrough)
-    setDecisions(previous => [...previous, { nodeId: currentNodeId, choiceIndex, fitsText }])
+    setDecisions(previous => [...previous, { nodeId: currentNodeId, choiceIndex, fitsText, help: questionHelp }])
     goTo(nextAfterChoice(story, currentNodeId, choiceIndex, playthrough))
   }
 
@@ -153,6 +159,8 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
     setPuzzleSolved(false)
     setRereads([])
     setRevealed(1)
+    setReadingHelp(0)
+    setQuestionHelp(0)
     recorded.current = false
   }
 
@@ -160,6 +168,14 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
   const paragraphCount = currentNode ? paragraphsOf(render(currentNode.text)).length : 0
   const allRevealed = revealed >= paragraphCount
   const rereadingNow = !questionOpen && rereads.includes(currentNodeId)
+  const questionHelpSteps = (() => {
+    if (currentNode?.kind !== 'decision') return []
+    const variant = currentNode.variants[playthrough[currentNodeId] ?? 0]
+    const paragraph = clueParagraph(render(currentNode.text), variant.clue)
+    const steps: { title: string; body: string; quote?: string }[] = [{ title: 'Denk na', body: speurTips[currentNode.structure].question }]
+    if (paragraph) steps.push({ title: 'Lees dit stukje nog eens', body: 'Hier staat iets wat je helpt.', quote: paragraph })
+    return steps
+  })()
   const pageClass = `reading-page ${story.dusk ? 'has-sky' : ''}`
   const pageStyle = { '--dusk': dusk } as CSSProperties
 
@@ -184,7 +200,7 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
         <div className="reading-layout">
           <aside className="reading-side">
             <ChapterCard label="Einde" illustration={ending.illustration} story={story} />
-            <OnTheWay story={story} flags={flags} dusk={dusk} rereads={rereads.length} />
+            <OnTheWay story={story} flags={flags} dusk={dusk} rereads={rereads.length} showEmpty />
           </aside>
 
           <div className="reading-main">
@@ -242,6 +258,12 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
                             <span className="journey-reread" title="Je las dit stuk nog eens">
                               <RotateCcw size={13} aria-hidden="true" />
                               teruggelezen{timesReread > 1 && ` (${timesReread}×)`}
+                            </span>
+                          )}
+                          {(decision.help ?? 0) > 0 && (
+                            <span className="journey-reread" title="Je vroeg om hulp">
+                              <LifeBuoy size={13} aria-hidden="true" />
+                              met hulp
                             </span>
                           )}
                         </p>
@@ -320,9 +342,7 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
                 {currentNodeId === story.startNode && marks.length === 0 && !rereadingNow && (
                   <p className="highlight-hint">
                     <Highlighter size={18} aria-hidden="true" />
-                    Let op: als je klaar bent met lezen, verdwijnt de tekst. Je markeerstift heeft {INK_PER_PAGE} strepen
-                    per bladzijde. Tik op de zinnen die het belangrijkst zijn, dan bewaar je ze in je speurdersboekje. Ken je
-                    een woord met een stippellijn niet? Tik erop voor uitleg.
+                    Tik op de {INK_PER_PAGE} zinnen die het belangrijkst zijn.
                   </p>
                 )}
                 {inkOut && (
@@ -348,8 +368,17 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
               </>
             )}
 
+            {currentNode.kind === 'decision' && !questionOpen && (
+              <HelpPanel
+                steps={[{ title: 'Speurtip', body: speurTips[currentNode.structure].reading }]}
+                shown={readingHelp}
+                onMore={() => setReadingHelp(count => count + 1)}
+              />
+            )}
+
             {currentNode.kind === 'decision' && !questionOpen && allRevealed && (
               <div className="paper-footer">
+                <span className="footer-note">Daarna verdwijnt de tekst.</span>
                 <button className="button-primary" onClick={() => setQuestionOpen(true)}>
                   Klaar met lezen
                   <ChevronRight size={20} aria-hidden="true" />
@@ -360,16 +389,7 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
             {currentNode.kind === 'decision' && questionOpen && (
               <section className="decision is-open" aria-labelledby="decision-question">
                 <h2 id="decision-question">{currentNode.question}</h2>
-                <p className="decision-tip">
-                  <Lightbulb size={18} aria-hidden="true" />
-                  De tekst is weg. Wat weet je nog? In je speurdersboekje staan de zinnen die jij hebt gemarkeerd.
-                </p>
-                <Notebook marks={marks} />
-                <button type="button" className="reread-button" onClick={reread}>
-                  <BookOpen size={18} aria-hidden="true" />
-                  Lees het nog eens
-                  <span>Dan wordt het wel wat later.</span>
-                </button>
+                {marks.length > 0 && <Notebook marks={marks} />}
                 <ul className="choice-list">
                   {currentNode.choices.map((choice, index) => (
                     <li key={`${currentNodeId}-${index}`}>
@@ -380,6 +400,18 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
                     </li>
                   ))}
                 </ul>
+                <div className="question-tools">
+                  <button type="button" className="reread-button" onClick={reread}>
+                    <BookOpen size={18} aria-hidden="true" />
+                    Lees het nog eens
+                    <span>Dan wordt het wel wat later.</span>
+                  </button>
+                  <HelpPanel
+                    steps={questionHelpSteps}
+                    shown={questionHelp}
+                    onMore={() => setQuestionHelp(count => count + 1)}
+                  />
+                </div>
               </section>
             )}
 

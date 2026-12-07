@@ -4,6 +4,8 @@ export type Decision = {
   nodeId: string
   choiceIndex: number
   fitsText: boolean
+  /** How many help steps the child opened at this question (0 when no help was asked). */
+  help?: number
 }
 
 /** Which variant of each decision is used in this playthrough, by decision node id. */

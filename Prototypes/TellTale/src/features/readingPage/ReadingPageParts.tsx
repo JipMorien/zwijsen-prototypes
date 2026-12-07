@@ -1,4 +1,4 @@
-import { Moon, NotebookPen, RotateCcw, Sun, Sunset } from 'lucide-react'
+import { LifeBuoy, Moon, NotebookPen, RotateCcw, Sun, Sunset } from 'lucide-react'
 import { activeTraces, timeOfDay, type Mark } from '../../engine/reading'
 import type { Illustration, Story } from '../../types/story'
 import { IllustrationIcon, Scene } from '../../ui/illustrations'
@@ -11,7 +11,7 @@ export function Notebook({ marks }: { marks: Mark[] }) {
         Jouw speurdersboekje
       </h3>
       {marks.length === 0 ? (
-        <p className="notebook-empty">Nog leeg. Markeer een zin die belangrijk is, dan komt hij hier te staan.</p>
+        <p className="notebook-empty">Je hebt in dit stuk niets gemarkeerd.</p>
       ) : (
         <ul>
           {marks.map(mark => (
@@ -31,13 +31,17 @@ export function OnTheWay({
   flags,
   dusk,
   rereads,
+  showEmpty = false,
 }: {
   story: Story
   flags: Set<string>
   dusk: number
   rereads: number
+  /** While reading, the card only appears once something happened, to keep the screen calm. */
+  showEmpty?: boolean
 }) {
   const traces = activeTraces(story, flags)
+  if (!showEmpty && traces.length === 0 && rereads === 0) return null
   const SkyIcon = dusk < 0.55 ? Sun : dusk < 0.8 ? Sunset : Moon
   return (
     <section className="on-the-way" aria-label="Onderweg">
@@ -85,6 +89,42 @@ export function ChapterCard({ label, illustration, story }: { label: string; ill
     <div className="chapter-card">
       <span className="chapter-name">{label}</span>
       <Scene name={illustration} color={story.color} size="small" />
+    </div>
+  )
+}
+
+/**
+ * Help for a child who is stuck. Each tap gives one more step: first a tip on how to look, then
+ * (at the question) the paragraph to read again. It never gives the answer.
+ */
+export function HelpPanel({
+  steps,
+  shown,
+  onMore,
+}: {
+  steps: { title: string; body: string; quote?: string }[]
+  shown: number
+  onMore: () => void
+}) {
+  const visible = steps.slice(0, shown)
+  return (
+    <div className="help-panel">
+      {visible.map(step => (
+        <div key={step.title} className="help-step" role="status">
+          <LifeBuoy size={20} aria-hidden="true" />
+          <div>
+            <strong>{step.title}</strong>
+            <p>{step.body}</p>
+            {step.quote && <blockquote>{step.quote}</blockquote>}
+          </div>
+        </div>
+      ))}
+      {shown < steps.length && (
+        <button type="button" className="help-button" onClick={onMore}>
+          <LifeBuoy size={18} aria-hidden="true" />
+          {shown === 0 ? 'Hulp nodig?' : 'Nog een hint'}
+        </button>
+      )}
     </div>
   )
 }

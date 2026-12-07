@@ -323,15 +323,6 @@
   font-weight: 600;
 }
 
-.decision-tip {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 6px;
-  color: var(--muted);
-  font-size: 15px;
-}
-
 .choice-list {
   display: grid;
   gap: 10px;
@@ -689,4 +680,88 @@
 
 .reveal-more button:hover {
   background: #d3eaf6;
+}
+
+/* Help: one step per tap, a tip on how to look and then the paragraph to read again */
+.help-panel {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  margin: 16px 48px 20px;
+}
+
+.help-step {
+  display: flex;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-small);
+  background: #fff6cc;
+  color: var(--ink-soft);
+  font-size: 15px;
+}
+
+.help-step svg {
+  flex: none;
+  margin-top: 2px;
+  color: #b07d00;
+}
+
+.help-step strong {
+  display: block;
+  color: var(--ink);
+}
+
+.help-step p {
+  margin: 2px 0 0;
+}
+
+.help-step blockquote {
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border-left: 4px solid var(--marker);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.help-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 2px solid #f1d98a;
+  border-radius: var(--radius-small);
+  background: var(--paper);
+  color: #7a5600;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.help-button:hover {
+  border-color: #d9b13a;
+}
+
+.question-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.question-tools .reread-button,
+.question-tools .help-panel {
+  margin: 0;
+}
+
+.paper-footer {
+  align-items: center;
+}
+
+.footer-note {
+  color: var(--muted);
+  font-size: 14px;
 }

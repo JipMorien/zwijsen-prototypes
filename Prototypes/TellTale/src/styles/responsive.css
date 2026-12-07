@@ -47,6 +47,10 @@
     margin: 12px 20px 0;
   }
 
+  .help-panel {
+    margin: 12px 20px 16px;
+  }
+
   .chapter-card {
     display: flex;
     align-items: center;
