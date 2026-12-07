@@ -21,6 +21,13 @@ export const copy = {
   asleep: "Zzz... Pagi slaapt. Lees een pagina om hem wakker te maken.",
   fellAsleep: "Zzz...",
   dayPassed: "Er is een schooldag voorbij. Ik heb zin in een verhaal.",
+  storyStarted: (name: string) =>
+    `Hoi ${name}! Ik lees met je mee. Ik ben benieuwd hoe het afloopt!`,
+  detour: "Oei, een omweg! Geeft niks, het verhaal gaat gewoon verder.",
+  puzzleSolved: "Goed gepuzzeld! Dat snap jij echt.",
+  ended: "Wat een verhaal! Ik zit er helemaal vol van.",
+  secretEnding:
+    "Het geheime einde! Dat vind je alleen als je heel goed leest. +1 ster!",
   quietOff: "Daar ben ik weer! Zullen we een verhaal lezen?",
   panel: {
     title: "Pagi",

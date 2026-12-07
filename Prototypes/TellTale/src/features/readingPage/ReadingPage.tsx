@@ -83,6 +83,11 @@ function ReadingPage({ story, reader, sound, startAt, onBack }: ReadingPageProps
   /** What the child wanted to do when the nudge came up: open the question, or go on. */
   const [nudge, setNudge] = useState<'question' | 'next' | null>(null)
   const pageStart = useRef(0)
+
+  // Pagi greets the reader by name when the story opens.
+  useEffect(() => {
+    emitPagiEvent('story_started', { name: reader })
+  }, [reader])
   const recorded = useRef(false)
 
   useEffect(() => {
@@ -122,6 +127,7 @@ function ReadingPage({ story, reader, sound, startAt, onBack }: ReadingPageProps
   useEffect(() => {
     if (!log || recorded.current) return
     recorded.current = true
+    emitPagiEvent('story_ended', { secret: hasSecret })
     recordRead(story.id, { score: points, total, secretEnding: hasSecret, variants: playthrough, rereads: rereads.length, log })
   }, [log, points, total, story, playthrough, hasSecret, rereads])
 
@@ -197,6 +203,8 @@ function ReadingPage({ story, reader, sound, startAt, onBack }: ReadingPageProps
     const fitsText = choiceIndex === fittingChoice(story, currentNodeId, playthrough)
     const decision = { nodeId: currentNodeId, choiceIndex, fitsText, help: questionHelp, evidence, rushed: rushed.includes(currentNodeId) }
     setDecisions(previous => [...previous, decision])
+    // A choice that does not fit leads to a detour in the story: Pagi only encourages.
+    if (!fitsText) emitPagiEvent('story_detour')
     goTo(nextAfterChoice(story, currentNodeId, choiceIndex, playthrough))
   }
 
@@ -510,7 +518,10 @@ function ReadingPage({ story, reader, sound, startAt, onBack }: ReadingPageProps
                 key={currentNodeId}
                 puzzle={currentNode.puzzle}
                 render={render}
-                onSolved={() => setPuzzleSolved(true)}
+                onSolved={() => {
+                  setPuzzleSolved(true)
+                  emitPagiEvent('puzzle_solved')
+                }}
               />
             )}
 

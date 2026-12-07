@@ -88,6 +88,19 @@ function pet(state: PagiState): PagiResult {
   };
 }
 
+/** The secret ending only comes from reading well: worth a star, like found evidence. */
+function secretEnding(state: PagiState): PagiResult {
+  return {
+    state: {
+      ...state,
+      stars: state.stars + 1,
+      needs: { ...state.needs, joy: clampNeed(state.needs.joy + FOUND_JOY) },
+    },
+    say: copy.secretEnding,
+    animation: "juich",
+  };
+}
+
 export function reducer(
   state: PagiState,
   action: PagiAction,
@@ -117,6 +130,29 @@ export function reducer(
       };
     case "evidence_missed":
       return { state, say: copy.missed(action.signal) };
+    case "story_started":
+      return {
+        state,
+        say: state.sleeping ? copy.asleep : copy.storyStarted(action.name),
+      };
+    case "story_detour":
+      return { state, say: copy.detour };
+    case "puzzle_solved":
+      return {
+        state: {
+          ...state,
+          needs: {
+            ...state.needs,
+            joy: clampNeed(state.needs.joy + FOUND_JOY),
+          },
+        },
+        say: copy.puzzleSolved,
+        animation: "juich",
+      };
+    case "story_ended":
+      return action.secret
+        ? secretEnding(state)
+        : { state, say: copy.ended, animation: "juich" };
     case "quiet":
       return {
         state: { ...state, quiet: action.on },

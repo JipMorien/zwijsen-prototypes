@@ -80,4 +80,35 @@ describe("reducer", () => {
     const neglected = run(repeat({ type: "demo_day" }, 10));
     expect(Object.values(neglected.needs)).toEqual([0, 0, 0]);
   });
+
+  it("greets the reader by name when a story starts, and changes nothing", () => {
+    const result = reducer(
+      INITIAL_STATE,
+      { type: "story_started", name: "Jip" },
+      START,
+    );
+    expect(result.say).toContain("Jip");
+    expect(result.state).toEqual(INITIAL_STATE);
+  });
+
+  it("only encourages after a detour: nothing is lost", () => {
+    const result = reducer(INITIAL_STATE, { type: "story_detour" }, START);
+    expect(result.say).toBeDefined();
+    expect(result.state).toEqual(INITIAL_STATE);
+  });
+
+  it("cheers for a solved puzzle without giving a star", () => {
+    const result = reducer(INITIAL_STATE, { type: "puzzle_solved" }, START);
+    expect(result.animation).toBe("juich");
+    expect(result.state.stars).toBe(INITIAL_STATE.stars);
+  });
+
+  it("gives a star for the secret ending only", () => {
+    expect(run([{ type: "story_ended", secret: false }]).stars).toBe(
+      INITIAL_STATE.stars,
+    );
+    expect(run([{ type: "story_ended", secret: true }]).stars).toBe(
+      INITIAL_STATE.stars + 1,
+    );
+  });
 });

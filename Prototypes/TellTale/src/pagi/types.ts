@@ -34,6 +34,11 @@ export type PagiEvent =
   | { type: "evidence_found"; signal: string }
   | { type: "evidence_missed"; signal: string }
   | { type: "quiet"; on: boolean }
+  // Story moments, sent by TellTale.
+  | { type: "story_started"; name: string }
+  | { type: "story_detour" }
+  | { type: "puzzle_solved" }
+  | { type: "story_ended"; secret: boolean }
   | { type: "demo_day" }
   | { type: "demo_reset" };
 

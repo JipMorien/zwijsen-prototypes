@@ -58,6 +58,17 @@ function parsePagiEvent(detail: unknown): PagiEvent | null {
       return "signal" in value && typeof value.signal === "string"
         ? { type: value.type, signal: value.signal }
         : null;
+    case "story_started":
+      return "name" in value && typeof value.name === "string"
+        ? { type: "story_started", name: value.name }
+        : null;
+    case "story_detour":
+    case "puzzle_solved":
+      return { type: value.type };
+    case "story_ended":
+      return "secret" in value && typeof value.secret === "boolean"
+        ? { type: "story_ended", secret: value.secret }
+        : null;
     case "quiet":
       return "on" in value && typeof value.on === "boolean"
         ? { type: "quiet", on: value.on }
