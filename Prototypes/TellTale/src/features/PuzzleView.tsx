@@ -2,6 +2,7 @@ import { Check, Puzzle as PuzzleIcon, Sparkles, Undo2 } from 'lucide-react'
 import { useState } from 'react'
 import { shuffledOrder } from '../engine/puzzle'
 import type { Puzzle } from '../types/story'
+import './puzzle-view.css'
 
 type PuzzleViewProps = {
   puzzle: Puzzle

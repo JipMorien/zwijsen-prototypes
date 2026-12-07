@@ -1,9 +1,10 @@
 import { BookOpen, ChevronRight, Clock, Gem, Lock, Pencil } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { loadAllProgress } from '../engine/progress'
-import { MAX_NAME_LENGTH } from '../engine/settings'
-import type { Story } from '../types/story'
-import { Scene } from '../ui/illustrations'
+import { loadAllProgress } from '../../engine/progress'
+import { MAX_NAME_LENGTH } from '../../engine/settings'
+import type { Story } from '../../types/story'
+import { Scene } from '../../ui/illustrations'
+import './homepage.css'
 
 type HomePageProps = {
   stories: Story[]

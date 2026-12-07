@@ -1,0 +1,163 @@
+/* Homepage */
+.home-page {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 48px 24px 64px;
+}
+
+.home-intro {
+  max-width: 560px;
+  margin-bottom: 32px;
+}
+
+.home-intro h1 {
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: -0.5px;
+}
+
+.home-intro p {
+  margin-top: 8px;
+  color: var(--ink-soft);
+  font-size: 18px;
+  line-height: 1.6;
+}
+
+.story-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 28px;
+}
+
+.book {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+
+.book-disabled {
+  opacity: 0.6;
+}
+
+.book-cover-top {
+  padding: 20px 22px 18px;
+}
+
+.book-cover-top h2 {
+  margin: 12px 0 6px;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.book-category {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.book-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 22px 22px;
+}
+
+.book-body > p {
+  color: var(--ink-soft);
+  line-height: 1.55;
+}
+
+.book-progress {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--radius-small);
+  background: var(--sand);
+  color: var(--ink-soft);
+  font-size: 14px;
+  list-style: none;
+}
+
+.book-progress li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.book-progress .is-found {
+  color: var(--purple);
+  font-weight: 500;
+}
+
+.book-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: auto;
+}
+
+.book-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* Name on the homepage */
+.name-form {
+  display: grid;
+  gap: 8px;
+  margin-top: 20px;
+  padding: 16px 18px;
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+
+.name-form label {
+  color: var(--ink-soft);
+}
+
+.name-form div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.name-form input {
+  flex: 1;
+  min-width: 160px;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 2px solid var(--line);
+  border-radius: var(--radius-small);
+  color: var(--ink);
+  font: inherit;
+  font-size: 18px;
+}
+
+.name-form input:focus {
+  border-color: var(--blue);
+  outline: none;
+}
+
+.name-change {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--blue-dark);
+  font-size: 15px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

@@ -8,6 +8,20 @@ export type Mark = {
   text: string
 }
 
+export const speechWordPattern = /([\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*)/gu
+
+export function paragraphsOf(text: string): string[] {
+  return text.split(/\n{2,}/)
+}
+
+export function wordCount(text: string): number {
+  return text.match(speechWordPattern)?.length ?? 0
+}
+
+export function isSpeechWord(text: string): boolean {
+  return /^[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*$/u.test(text)
+}
+
 /**
  * Splits a paragraph into sentences. Only splits when the next sentence starts with a capital,
  * so `"Zoek je een kat?" vraagt hij.` stays one sentence.

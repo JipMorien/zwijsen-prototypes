@@ -1,10 +1,27 @@
 import { describe, expect, it } from 'vitest'
 import { stories } from '../prototype-data/stories'
-import { activeTraces, clueMarked, duskLevel, INK_PER_PAGE, inkLeft, markAccuracy, splitSentences, type Mark } from './reading'
+import { activeTraces, clueMarked, duskLevel, INK_PER_PAGE, inkLeft, isSpeechWord, markAccuracy, paragraphsOf, splitSentences, wordCount, type Mark } from './reading'
 import { correctPlaces, shuffledOrder, splitWords } from './puzzle'
 import { renderText, storyVars, type Decision } from './story'
 
 const mark = (text: string, nodeId = 'n'): Mark => ({ nodeId, chapter: '', text })
+
+describe('reading text helpers', () => {
+  it('splits paragraphs on blank lines', () => {
+    expect(paragraphsOf('Eerste alinea.\n\nTweede alinea.')).toEqual(['Eerste alinea.', 'Tweede alinea.'])
+  })
+
+  it('counts Unicode words and groups apostrophes and hyphens', () => {
+    expect(wordCount("Mila's grootvader-atlas bevat 1 élan.")).toBe(5)
+    expect(wordCount('... — !!!')).toBe(0)
+  })
+
+  it('recognizes only complete speech words', () => {
+    expect(isSpeechWord('héél')).toBe(true)
+    expect(isSpeechWord("d'oren")).toBe(true)
+    expect(isSpeechWord('...')).toBe(false)
+  })
+})
 
 describe('splitSentences', () => {
   it('splits on full stops, question and exclamation marks', () => {
