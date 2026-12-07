@@ -1,18 +1,55 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import type { PagiApi } from "../pagi";
-import { demoText, lesson } from "./lesson";
+import { demoText, type Lesson } from "./content";
 
 interface ReaderProps {
+  lesson: Lesson;
   send: PagiApi["emit"];
   onExit: () => void;
   onFinished: () => void;
 }
 
-export function Reader({ send, onExit, onFinished }: ReaderProps) {
+function WordText({
+  text,
+  tapped,
+  onTap,
+}: {
+  text: string;
+  tapped: string[];
+  onTap: (word: string) => void;
+}) {
+  const parts = text.split(/\[\[(.+?)\]\]/);
+  return (
+    <>
+      {parts.map((part, index) =>
+        index % 2 === 1 ? (
+          <button
+            key={index}
+            type="button"
+            className="word"
+            data-done={tapped.includes(part) || undefined}
+            onClick={() => onTap(part)}
+          >
+            {part}
+          </button>
+        ) : (
+          <Fragment key={index}>{part}</Fragment>
+        ),
+      )}
+    </>
+  );
+}
+
+export function Reader({ lesson, send, onExit, onFinished }: ReaderProps) {
   const [pageIndex, setPageIndex] = useState(0);
+  const [tapped, setTapped] = useState<string[]>([]);
   const pageCount = lesson.pages.length;
   const isLastPage = pageIndex === pageCount - 1;
-  const pageText = lesson.pages[pageIndex].map(([, text]) => text).join(" ");
+
+  const tapWord = (word: string) => {
+    if (!tapped.includes(word)) setTapped([...tapped, word]);
+    send("word_tapped", { word });
+  };
 
   const goToNextPage = () => {
     send("page_read");
@@ -42,8 +79,15 @@ export function Reader({ send, onExit, onFinished }: ReaderProps) {
         aria-label={demoText.pageOf(pageIndex + 1, pageCount)}
       />
       <div className="reading-text" data-pagi-perch="reading">
-        <p>{pageText}</p>
+        <p>
+          {lesson.pages[pageIndex].map(([id, text]) => (
+            <Fragment key={id}>
+              <WordText text={text} tapped={tapped} onTap={tapWord} />{" "}
+            </Fragment>
+          ))}
+        </p>
       </div>
+      <p className="meta word-help">{demoText.wordHelp}</p>
       <button type="button" className="button" onClick={goToNextPage}>
         {isLastPage ? demoText.toSearch : demoText.nextPage}
       </button>

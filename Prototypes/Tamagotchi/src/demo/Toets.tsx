@@ -1,5 +1,5 @@
 import type { FormEvent } from "react";
-import { demoText, toets } from "./lesson";
+import { demoText, toets } from "./content";
 
 export function Toets({ onSubmit }: { onSubmit: () => void }) {
   const handleSubmit = (event: FormEvent) => {
