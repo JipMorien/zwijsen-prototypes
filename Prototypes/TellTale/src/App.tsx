@@ -5,6 +5,8 @@ import { loadName, loadSound, saveName, saveSound } from './engine/settings'
 import HomePage from './features/home/Homepage'
 import ReadingPage from './features/readingPage/ReadingPage'
 import TeacherPage from './features/teacher/TeacherPage'
+import { DemoBar } from './demo/DemoBar'
+import { demoMode } from './demo/demoMode'
 import { emitPagiEvent } from './pagi/bus'
 import { getStoryById, stories } from './prototype-data/stories'
 import './styles/app-shell.css'
@@ -15,6 +17,8 @@ function App() {
   const [name, setName] = useState(() => loadName())
   const [sound, setSound] = useState(() => loadSound())
   const [teacher, setTeacher] = useState(false)
+  /** Demo mode: a chapter jump opens the story fresh at that page. The id makes every jump a new read. */
+  const [demoStart, setDemoStart] = useState<{ nodeId: string; id: number } | null>(null)
   const selectedStory = selectedStoryId ? getStoryById(selectedStoryId) : undefined
   // Pagi sits on the story page while reading, waits in the corner otherwise, and hides for the teacher.
   const pagiQuiet = useRef(false)
@@ -27,6 +31,7 @@ function App() {
   const goHome = () => {
     setSelectedStoryId(null)
     setTeacher(false)
+    setDemoStart(null)
   }
 
   const toggleSound = () => {
@@ -76,7 +81,8 @@ function App() {
 
       {selectedStory ? (
         <ReadingPage
-          key={selectedStory.id}
+          key={`${selectedStory.id}-${demoStart?.id ?? 0}`}
+          startAt={demoStart?.nodeId}
           story={selectedStory}
           reader={name || READER_DEFAULT}
           sound={sound}
@@ -91,6 +97,17 @@ function App() {
           onNameChange={value => setName(saveName(value))}
           onSelectStory={setSelectedStoryId}
           onTeacher={() => setTeacher(true)}
+        />
+      )}
+
+      {demoMode && (
+        <DemoBar
+          stories={stories}
+          onJump={(storyId, nodeId) => {
+            setTeacher(false)
+            setSelectedStoryId(storyId)
+            setDemoStart(previous => ({ nodeId, id: (previous?.id ?? 0) + 1 }))
+          }}
         />
       )}
     </div>

@@ -1,6 +1,8 @@
+import { demoMode } from "../demo/demoMode";
 import type { Needs, PagiState } from "./types";
 
-export const MIN_READ_MS = 4000;
+// In TellTale's demo mode every page counts, however fast the presenter clicks.
+export const MIN_READ_MS = demoMode ? 0 : 4000;
 export const HUNGRY_AT = 50;
 export const SLEEP_AVG = 8;
 export const BUBBLE_MS = 7000;

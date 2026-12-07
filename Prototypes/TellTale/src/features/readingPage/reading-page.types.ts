@@ -7,6 +7,8 @@ export type ReadingPageProps = {
   reader: string
   /** Background sound per scene, off unless the child turned it on. */
   sound: boolean
+  /** Demo mode only: open the story at this page instead of the start. */
+  startAt?: string
   onBack: () => void
 }
 

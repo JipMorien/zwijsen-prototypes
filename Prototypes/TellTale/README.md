@@ -37,6 +37,17 @@ npm run dev
 | `npm test` | Controleert de verhalen en de logica |
 | `npm run build` | Typecheck en productiebuild |
 
+## Demo-modus
+Open de app met `?demo` achter het adres (bijvoorbeeld `http://localhost:5173/?demo`). Linksonder staat dan een klein "Demo"-knopje, alleen voor wie presenteert:
+
+- **Nieuw kind**: wist voortgang, naam en Pagi, zodat de demo begint als een nieuw kind.
+- **Spring naar H1–H5**: opent het verhaal opnieuw bij dat hoofdstuk.
+- **Pagi**: "+1 schooldag" (na een paar dagen valt hij in slaap) en "Opnieuw".
+- **Toon het goede antwoord**: een klein geel stipje bij de goede keuze en de bewijszin, zodat je het verhaal niet eerst hoeft te spelen.
+- Snel doorklikken mag: geen "dat ging snel"-melding, en Pagi telt elke pagina.
+
+De browser onthoudt de demo-modus. Zet hem uit met "Demo-modus uit" of `?demo=off`.
+
 ## Een verhaal toevoegen
 Verhalen staan in `src/prototype-data/`. Een verhaal bestaat uit delen (`nodes`) van vier soorten:
 

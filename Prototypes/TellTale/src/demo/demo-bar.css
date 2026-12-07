@@ -1,0 +1,118 @@
+/* Presenter-only panel: deliberately plain and dark, so it never reads as part of the child's app. */
+.demo-pill,
+.demo-bar {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  z-index: 50;
+  font-family: var(--font);
+  font-size: 13px;
+}
+
+.demo-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(31 42 55 / 55%);
+  color: white;
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity 0.15s;
+}
+
+.demo-pill:hover,
+.demo-pill:focus-visible {
+  opacity: 1;
+}
+
+.demo-bar {
+  display: grid;
+  gap: 10px;
+  width: 250px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #1f2a37;
+  color: white;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 25%);
+}
+
+.demo-bar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.demo-group {
+  display: grid;
+  gap: 4px;
+}
+
+.demo-label {
+  color: #aab3c0;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.demo-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.demo-bar button {
+  padding: 6px 10px;
+  border: 1px solid #3c4a5c;
+  border-radius: 8px;
+  background: #2c3a4b;
+  color: white;
+  font: inherit;
+  cursor: pointer;
+}
+
+.demo-bar button:hover {
+  background: #3c4a5c;
+}
+
+.demo-bar .demo-close {
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  border: 0;
+  background: none;
+}
+
+.demo-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.demo-bar .demo-leave {
+  border: 0;
+  background: none;
+  color: #aab3c0;
+  text-decoration: underline;
+  justify-self: start;
+  padding: 0;
+}
+
+/* The presenter's hint: a small yellow dot, easy to miss for anyone not looking for it. */
+.is-demo-answer {
+  position: relative;
+}
+
+.is-demo-answer::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--yellow);
+}

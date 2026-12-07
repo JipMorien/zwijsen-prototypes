@@ -37,6 +37,7 @@ import {
   score,
   storyVars,
 } from '../../engine/story'
+import { demoMode, useDemo } from '../../demo/demoMode'
 import { emitPagiEvent } from '../../pagi/bus'
 import { ambience, soundscapeFor } from '../../ui/ambience'
 import { ScenePicture } from '../../ui/ScenePicture'
@@ -48,7 +49,7 @@ import { useStoryProgress } from './hooks/useStoryProgress'
 import type { OpenWord, ReadingPageProps } from './reading-page.types'
 import './reading-page.css'
 
-function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
+function ReadingPage({ story, reader, sound, startAt, onBack }: ReadingPageProps) {
   const {
     playthrough,
     currentNodeId,
@@ -59,7 +60,7 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
     setDecisions,
     previousRead,
     restart,
-  } = useStoryProgress(story)
+  } = useStoryProgress(story, startAt)
   const [marks, setMarks] = useState<Mark[]>([])
   const [highlighter, setHighlighter] = useState(true)
   /** Set when the child tries to mark a sentence without ink left. */
@@ -146,7 +147,8 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
   const finishPage = (next: 'question' | 'next', go: () => void, now: number) => {
     const seconds = (now - pageStart.current) / 1000
     const firstRead = !rereads.includes(currentNodeId)
-    if (currentNode && firstRead && !rushed.includes(currentNodeId) && readingTooFast(render(currentNode.text), seconds)) {
+    // In demo mode the presenter clicks through quickly: no nudge.
+    if (!demoMode && currentNode && firstRead && !rushed.includes(currentNodeId) && readingTooFast(render(currentNode.text), seconds)) {
       setRushed(previous => [...previous, currentNodeId])
       setNudge(next)
       return
@@ -228,6 +230,10 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
     setNudge(null)
     recorded.current = false
   }
+
+  // Demo mode: the right answer marked for the presenter.
+  const demoHints = useDemo(state => state.hints)
+  const hints = demoMode && demoHints
 
   const ink = inkLeft(marks, currentNodeId)
   const paragraphCount = currentNode ? paragraphsOf(render(currentNode.text)).length : 0
@@ -458,6 +464,7 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
                     chosen={currentNode.choices[proof.choiceIndex].text}
                     options={proofChoices}
                     clue={variant?.clue ?? ''}
+                    hint={hints}
                     picked={proof.picked}
                     onPick={sentence => {
                       setProof({ ...proof, picked: sentence })
@@ -471,7 +478,10 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
                 <ul className="choice-list">
                   {currentNode.choices.map((choice, index) => (
                     <li key={`${currentNodeId}-${index}`}>
-                      <button onClick={() => choose(index)}>
+                      <button
+                        className={hints && index === fittingChoice(story, currentNodeId, playthrough) ? 'is-demo-answer' : undefined}
+                        onClick={() => choose(index)}
+                      >
                         <span>{choice.text}</span>
                         <ChevronRight size={22} aria-hidden="true" />
                       </button>
@@ -530,6 +540,7 @@ function ProofStep({
   chosen,
   options,
   clue,
+  hint,
   picked,
   onPick,
   onDone,
@@ -537,6 +548,8 @@ function ProofStep({
   chosen: string
   options: string[]
   clue: string
+  /** Demo mode: mark the proving sentence for the presenter. */
+  hint: boolean
   picked: string | null
   onPick: (sentence: string) => void
   onDone: () => void
@@ -554,7 +567,7 @@ function ProofStep({
       <p className="proof-intro">Tik op de zin uit het verhaal die laat zien dat je keuze klopt.</p>
       <ul className="proof-list">
         {options.map(sentence => {
-          const state = picked === null ? '' : sentence === clue ? 'is-proof' : sentence === picked ? 'is-wrong' : 'is-faded'
+          const state = picked === null ? (hint && sentence === clue ? 'is-demo-answer' : '') : sentence === clue ? 'is-proof' : sentence === picked ? 'is-wrong' : 'is-faded'
           return (
             <li key={sentence}>
               <button type="button" className={state} disabled={picked !== null} onClick={() => onPick(sentence)}>

@@ -7,13 +7,14 @@ import {
 import { loadProgress, type StoryProgress } from '../../../engine/progress'
 import type { Story } from '../../../types/story'
 
-export function useStoryProgress(story: Story) {
+export function useStoryProgress(story: Story, startAt?: string) {
+  const firstNode = startAt && story.nodes[startAt] ? startAt : story.startNode
   const [playthrough, setPlaythrough] = useState<Playthrough>(() =>
     createPlaythrough(story, Math.random, loadProgress(story.id)?.lastVariants),
   )
 
-  const [currentNodeId, setCurrentNodeId] = useState(story.startNode)
-  const [visited, setVisited] = useState<string[]>([story.startNode])
+  const [currentNodeId, setCurrentNodeId] = useState(firstNode)
+  const [visited, setVisited] = useState<string[]>([firstNode])
   const [decisions, setDecisions] = useState<Decision[]>([])
   const [previousRead, setPreviousRead] = useState<StoryProgress | undefined>(
     () => loadProgress(story.id),
