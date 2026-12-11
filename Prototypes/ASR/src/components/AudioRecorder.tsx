@@ -96,11 +96,6 @@ export default function AudioRecorder({
           type: recorder.mimeType || 'application/octet-stream',
         });
 
-        console.log('Recording finished:', {
-          mimeType: blob.type,
-          size: blob.size,
-        });
-
         onRecordingReady(blob);
 
         stream.getTracks().forEach((track) => track.stop());

@@ -48,7 +48,6 @@ export type NovoLiveMessage = unknown
 export interface NovoLiveConnection {
   socket: WebSocket
   sendAudioChunk: (chunk: Blob) => void
-  requestResult: () => number
   close: () => void
 }
 
@@ -172,6 +171,7 @@ export function connectNovoLive({
     socket.onmessage = (event: MessageEvent) => {
       if (closed) return
       let message: NovoLiveMessage
+      console.log('[Novo WebSocket raw]', event.data)
 
       try {
         message =
@@ -239,24 +239,8 @@ export function connectNovoLive({
             }
 
             if (chunk.size > 0) {
-              console.debug('[Novo] Sending audio chunk', {
-                size: chunk.size,
-                type: chunk.type,
-              })
-
               socket.send(chunk)
             }
-          },
-
-          requestResult() {
-            const id = nextMessageId++
-
-            sendJson({
-              event: 'get_result',
-              data: { id },
-            })
-
-            return id
           },
 
           close,

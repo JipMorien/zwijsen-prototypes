@@ -61,6 +61,7 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
   const [inkOut, setInkOut] = useState(false)
   const [openWord, setOpenWord] = useState<OpenWord | null>(null)
   const [readWordCount, setReadWordCount] = useState(0)
+  const [correctWordIndexes, setCorrectWordIndexes] = useState<number[]>([])
   const [puzzleSolved, setPuzzleSolved] = useState(false)
   const [showEnding, setShowEnding] = useState(false)
   /** At a decision, the question only appears after reading, and then the text is gone. */
@@ -69,13 +70,15 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
   const [rereads, setRereads] = useState<string[]>([])
   const [revealed, setRevealed] = useState(1)
   const recorded = useRef(false)
+  const wordsTakeTooLong = useRef<string[]>([])
 
   const currentNode = story.nodes[currentNodeId]
   const total = decisionCount(story)
   const vars = storyVars(story, playthrough, reader)
   const flags = collectFlags(story, visited)
   const render = (text: string) => renderText(text, vars, flags)
-  const updateReadProgress = (count: number) => {
+  const updateReadProgress = (count: number, correctIndexes: number[]) => {
+    setCorrectWordIndexes(correctIndexes)
     if (count === 0) {
       setReadWordCount(0)
       return
@@ -132,6 +135,7 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
     setInkOut(false)
     setOpenWord(null)
     setReadWordCount(0)
+    setCorrectWordIndexes([])
     setPuzzleSolved(false)
     setRevealed(1)
   }
@@ -151,6 +155,7 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
     setRevealed(Infinity)
     setOpenWord(null)
     setReadWordCount(0)
+    setCorrectWordIndexes([])
   }
 
   const choose = (choiceIndex: number) => {
@@ -181,6 +186,7 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
     setInkOut(false)
     setOpenWord(null)
     setReadWordCount(0)
+    setCorrectWordIndexes([])
     setPuzzleSolved(false)
     setRereads([])
     setRevealed(1)
@@ -346,6 +352,9 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
                   key={currentNodeId}
                   text={render(currentNode.text)}
                   onReadProgress={updateReadProgress}
+                  onWordTookTooLong={word => {
+                    wordsTakeTooLong.current.push(word)
+                  }}
                 />
                 {rereadingNow && (
                   <p className="reread-hint">
@@ -373,6 +382,7 @@ function ReadingPage({ story, reader, sound, onBack }: ReadingPageProps) {
                   wordHelp={{ words: story.words, open: openWord, onOpen: setOpenWord }}
                   revealed={revealed}
                   readWordCount={readWordCount}
+                  correctWordIndexes={correctWordIndexes}
                 />
                 {!allRevealed && (
                   <div className="reveal-more">

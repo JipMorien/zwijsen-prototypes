@@ -13,12 +13,14 @@ export function Paragraphs({
   wordHelp,
   revealed = Infinity,
   readWordCount = 0,
+  correctWordIndexes = [],
 }: {
   text: string
   marking?: Marking
   wordHelp?: WordHelpProps
   revealed?: number
   readWordCount?: number
+  correctWordIndexes?: number[]
 }) {
   const paragraphs = paragraphsOf(text)
   return (
@@ -40,6 +42,7 @@ export function Paragraphs({
                         wordHelp={wordHelp}
                         paragraph={index}
                         readWordCount={readWordCount}
+                        correctWordIndexes={correctWordIndexes}
                         wordOffset={wordOffset}
                       />
                     )
@@ -74,12 +77,14 @@ function SentenceText({
   wordHelp,
   paragraph,
   readWordCount,
+  correctWordIndexes,
   wordOffset,
 }: {
   text: string
   wordHelp?: WordHelpProps
   paragraph: number
   readWordCount: number
+  correctWordIndexes: number[]
   wordOffset: number
 }) {
   let wordIndex = wordOffset
@@ -91,12 +96,12 @@ function SentenceText({
             return <span key={partIndex}>{part}</span>
           }
           const currentWordIndex = wordIndex++
-          const isRead = currentWordIndex < readWordCount
+          const isCorrect = correctWordIndexes.includes(currentWordIndex)
           return (
             <span
               key={partIndex}
               data-read-word-index={currentWordIndex}
-              className={isRead ? `read-word ${currentWordIndex === readWordCount - 1 ? 'is-current' : ''}` : undefined}
+              className={isCorrect ? `read-word ${currentWordIndex === readWordCount - 1 ? 'is-current' : ''}` : undefined}
             >
               {part}
             </span>
@@ -130,6 +135,7 @@ function Sentence({
   wordHelp,
   paragraph,
   readWordCount,
+  correctWordIndexes,
   wordOffset,
 }: {
   text: string
@@ -137,6 +143,7 @@ function Sentence({
   wordHelp?: WordHelpProps
   paragraph: number
   readWordCount: number
+  correctWordIndexes: number[]
   wordOffset: number
 }) {
   const marked = marking.marks.some(mark => mark.nodeId === marking.nodeId && mark.text === text)
@@ -147,6 +154,7 @@ function Sentence({
       wordHelp={wordHelp}
       paragraph={paragraph}
       readWordCount={readWordCount}
+      correctWordIndexes={correctWordIndexes}
       wordOffset={wordOffset}
     />
   )

@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   countHeardWords,
+  getCorrectWordIndexes,
+  getRecognizedWordOffset,
   getRecognizedWordText,
+  getWordTakingTooLong,
   mergeRecognizedWords,
+  WORD_READ_TOO_LONG_MS,
 } from './live-read-progress'
 
 describe('countHeardWords', () => {
@@ -20,6 +24,71 @@ describe('countHeardWords', () => {
       { word: 'naar', phones: [{ recognized: { phone: ' sil ' } }] },
       { word: 'huis', phones: [{ recognized: { phone: 'h' } }] },
     ])).toBe(2)
+  })
+})
+
+describe('getCorrectWordIndexes', () => {
+  it('returns only indexes explicitly marked correct', () => {
+    expect(getCorrectWordIndexes([
+      { word: 'Mila', correct: true },
+      { word: 'loopt', correct: false },
+      { word: 'naar' },
+      { word: 'huis', correct: true },
+    ], ['Mila', 'loopt', 'naar', 'huis'])).toEqual([0, 3])
+  })
+
+  it('matches intermediate recognized words against the expected text', () => {
+    expect(getCorrectWordIndexes(
+      ['Mila', 'loep', { word: 'naar' }],
+      ['Mila', 'loopt', 'naar'],
+      true,
+    )).toEqual([0, 2])
+  })
+
+  it('aligns recognized words when an earlier word was missed', () => {
+    expect(getCorrectWordIndexes(
+      ['Mila', 'naar'],
+      ['Mila', 'loopt', 'naar'],
+      true,
+    )).toEqual([0, 2])
+  })
+
+  it('aligns a new recording segment after previously heard words', () => {
+    expect(getCorrectWordIndexes(
+      ['naar', 'huis'],
+      ['Mila', 'loopt', 'naar', 'huis'],
+      true,
+      2,
+    )).toEqual([2, 3])
+  })
+})
+
+describe('getRecognizedWordOffset', () => {
+  it('keeps cumulative results anchored at the start', () => {
+    expect(getRecognizedWordOffset(['Mila', 'loopt'], ['Mila', 'loopt', 'naar']))
+      .toBe(0)
+  })
+
+  it('positions new incremental words after the previous transcript', () => {
+    expect(getRecognizedWordOffset(['Mila', 'loopt'], ['loopt', 'naar']))
+      .toBe(1)
+  })
+})
+
+describe('getWordTakingTooLong', () => {
+  it('only returns a word after more than ten seconds', () => {
+    const startedAt = 1000
+    const words = ['Mila', 'loopt']
+
+    expect(getWordTakingTooLong(words, 0, startedAt, startedAt + WORD_READ_TOO_LONG_MS))
+      .toBeNull()
+    expect(getWordTakingTooLong(words, 1, startedAt, startedAt + WORD_READ_TOO_LONG_MS + 1))
+      .toBe('loopt')
+  })
+
+  it('returns null when the current index has no word', () => {
+    expect(getWordTakingTooLong(['Mila'], 1, 0, WORD_READ_TOO_LONG_MS + 1))
+      .toBeNull()
   })
 })
 

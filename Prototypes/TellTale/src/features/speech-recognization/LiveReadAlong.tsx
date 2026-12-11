@@ -1,28 +1,41 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { connectNovoLive, createNovoSession, type NovoLiveConnection, type NovoLiveMessage } from '../../api/NovoSourceApi'
 import AudioRecorder from '../../compenents/AudioRecorder'
+import { speechWordPattern } from '../../engine/reading'
 import {
   countHeardWords,
+  getCorrectWordIndexes,
+  getRecognizedWordOffset,
   getRecognizedWordText,
+  getWordTakingTooLong,
   mergeRecognizedWords,
+  WORD_READ_TOO_LONG_MS,
 } from './live-read-progress'
 
 type NovoRecognitionResult = {
-  recognized: Record<string, unknown>[]
+  recognized: unknown[] | string
+  isEos?: boolean
+  timeout?: boolean
+  intermediate?: boolean
 }
-
-const LIVE_RESULT_REQUEST_INTERVAL_MS = 1000
 
 function isMessageObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
 function isNovoRecognitionResult(value: unknown): value is NovoRecognitionResult {
-  return isMessageObject(value) && Array.isArray(value.recognized) && value.recognized.every(isMessageObject)
+  return isMessageObject(value) &&
+    (Array.isArray(value.recognized) || typeof value.recognized === 'string')
 }
 
 function findNovoRecognition(message: unknown, depth = 0): NovoRecognitionResult | null {
   if (depth > 4 || !isMessageObject(message)) return null
+  if (
+    message.event === 'intermediate_result' &&
+    isNovoRecognitionResult(message.data)
+  ) {
+    return { ...message.data, intermediate: true }
+  }
   if (isNovoRecognitionResult(message)) return message
   for (const key of ['result', 'data']) {
     const result = findNovoRecognition(message[key], depth + 1)
@@ -34,24 +47,56 @@ function findNovoRecognition(message: unknown, depth = 0): NovoRecognitionResult
 export default function LiveReadAlong({
   text,
   onReadProgress,
+  onWordTookTooLong,
 }: {
   text: string
-  onReadProgress: (count: number) => void
+  onReadProgress: (count: number, correctWordIndexes: number[]) => void
+  onWordTookTooLong: (word: string) => void
 }) {
   const [connected, setConnected] = useState(false)
-  const [awaitingResult, setAwaitingResult] = useState(false)
   const [error, setError] = useState('')
   const connection = useRef<NovoLiveConnection | null>(null)
   const connectionAbortController = useRef<AbortController | null>(null)
   const connectionAttempt = useRef(0)
   const onReadProgressRef = useRef(onReadProgress)
+  const onWordTookTooLongRef = useRef(onWordTookTooLong)
   const heardWordsRef = useRef<string[]>([])
-  const lastProgressRequestAt = useRef(0)
+  const correctWordIndexesRef = useRef<number[]>([])
+  const readWordCountRef = useRef(0)
+  const recordingRef = useRef(false)
+  const wordTimerRef = useRef<number | null>(null)
+  const timedOutWordIndexesRef = useRef(new Set<number>())
   const lastLoggedRecognition = useRef('')
+  const expectedWords = useMemo(() => text.match(speechWordPattern) ?? [], [text])
 
   useEffect(() => {
     onReadProgressRef.current = onReadProgress
   }, [onReadProgress])
+
+  useEffect(() => {
+    onWordTookTooLongRef.current = onWordTookTooLong
+  }, [onWordTookTooLong])
+
+  const clearWordTimer = useCallback(() => {
+    if (wordTimerRef.current === null) return
+    window.clearTimeout(wordTimerRef.current)
+    wordTimerRef.current = null
+  }, [])
+
+  const startWordTimer = useCallback(() => {
+    clearWordTimer()
+    const wordIndex = readWordCountRef.current
+    if (wordIndex >= expectedWords.length || timedOutWordIndexesRef.current.has(wordIndex)) return
+
+    const startedAt = Date.now()
+    wordTimerRef.current = window.setTimeout(() => {
+      wordTimerRef.current = null
+      const word = getWordTakingTooLong(expectedWords, wordIndex, startedAt, Date.now())
+      if (!word) return
+      timedOutWordIndexesRef.current.add(wordIndex)
+      onWordTookTooLongRef.current(word)
+    }, WORD_READ_TOO_LONG_MS + 1)
+  }, [clearWordTimer, expectedWords])
 
   const connect = useCallback(async () => {
     const attempt = ++connectionAttempt.current
@@ -68,11 +113,31 @@ export default function LiveReadAlong({
           if (attempt !== connectionAttempt.current) return
           const recognition = findNovoRecognition(message)
           if (recognition) {
-            const count = countHeardWords(recognition.recognized)
-            const incomingWords = getRecognizedWordText(recognition.recognized)
-            const mergedWords = mergeRecognizedWords(heardWordsRef.current, incomingWords)
+            const recognizedWords = Array.isArray(recognition.recognized)
+              ? recognition.recognized
+              : recognition.recognized.match(speechWordPattern) ?? []
+            const previousWords = heardWordsRef.current
+            const incomingWords = getRecognizedWordText(recognizedWords, recognition.intermediate)
+            const wordOffset = getRecognizedWordOffset(previousWords, incomingWords)
+            const count = countHeardWords(recognizedWords, recognition.intermediate)
+            const newlyCorrectWordIndexes = getCorrectWordIndexes(
+              recognizedWords,
+              expectedWords,
+              recognition.intermediate,
+              wordOffset,
+            )
+            const mergedWords = mergeRecognizedWords(previousWords, incomingWords)
             heardWordsRef.current = mergedWords
+            const correctWordIndexes = Array.from(new Set([
+              ...correctWordIndexesRef.current,
+              ...newlyCorrectWordIndexes,
+            ])).sort((left, right) => left - right)
+            correctWordIndexesRef.current = correctWordIndexes
             const readWordCount = Math.max(count, mergedWords.length)
+            if (readWordCount > readWordCountRef.current) {
+              readWordCountRef.current = readWordCount
+              if (recordingRef.current) startWordTimer()
+            }
             if (import.meta.env.DEV) {
               const details = JSON.stringify({
                 count,
@@ -83,27 +148,25 @@ export default function LiveReadAlong({
               if (details !== lastLoggedRecognition.current) {
                 console.debug('[Telltale Novo] Read progress', {
                   readWordCount,
+                  correctWordIndexes,
                   incomingWords,
                   mergedWords,
-                  recognized: recognition.recognized,
+                  recognized: recognizedWords,
                 })
                 lastLoggedRecognition.current = details
               }
             }
-            if (readWordCount > 0) onReadProgressRef.current(readWordCount)
-            setAwaitingResult(false)
+            onReadProgressRef.current(readWordCount, correctWordIndexes)
           }
         },
         onError: cause => {
           if (attempt !== connectionAttempt.current) return
-          setAwaitingResult(false)
           setError(cause.message)
         },
         onClose: () => {
           if (attempt !== connectionAttempt.current) return
           connection.current = null
           setConnected(false)
-          setAwaitingResult(false)
         },
       })
       if (attempt !== connectionAttempt.current) {
@@ -117,7 +180,7 @@ export default function LiveReadAlong({
       connection.current?.close()
       connection.current = null
     }
-  }, [text])
+  }, [expectedWords, startWordTimer, text])
 
   useEffect(() => {
     let cancelled = false
@@ -131,58 +194,36 @@ export default function LiveReadAlong({
       connectionAbortController.current = null
       connection.current?.close()
       connection.current = null
+      recordingRef.current = false
+      clearWordTimer()
     }
-  }, [connect])
+  }, [clearWordTimer, connect])
 
   const sendAudioChunk = (chunk: Blob) => {
     const liveConnection = connection.current
     if (!liveConnection) throw new Error('Maak eerst verbinding met Novo.')
     liveConnection.sendAudioChunk(chunk)
-
-    const now = Date.now()
-    if (now - lastProgressRequestAt.current >= LIVE_RESULT_REQUEST_INTERVAL_MS) {
-      liveConnection.requestResult()
-      lastProgressRequestAt.current = now
-    }
-  }
-
-  // Request the final analysis only after the recorder has sent its last audio chunk.
-  const requestResult = () => {
-    if (!connection.current) {
-      setError('De verbinding met Novo is verbroken. Maak opnieuw verbinding.')
-      return
-    }
-    setError('')
-    setAwaitingResult(true)
-    try {
-      connection.current.requestResult()
-    } catch (cause) {
-      setAwaitingResult(false)
-      setError(cause instanceof Error ? cause.message : 'De herkende woorden konden niet worden opgevraagd.')
-    }
   }
 
   const recordingStarted = () => {
     setError('')
-    setAwaitingResult(false)
-    heardWordsRef.current = []
-    lastLoggedRecognition.current = ''
-    lastProgressRequestAt.current = Date.now()
-    onReadProgressRef.current(0)
+    recordingRef.current = true
+    startWordTimer()
+  }
+
+  const recordingStopped = () => {
+    recordingRef.current = false
+    clearWordTimer()
   }
 
   return (
     <div className="live-readalong">
-      <div className="live-readalong-controls">
-
-        {awaitingResult && <span className="live-readalong-status" role="status">Woorden bijwerken…</span>}
-      </div>
       {connected && (
         <div className="live-readalong-recorder">
           <AudioRecorder
             onAudioChunk={sendAudioChunk}
             onRecordingStart={recordingStarted}
-            onRecordingReady={requestResult}
+            onRecordingStop={recordingStopped}
           />
         </div>
       )}

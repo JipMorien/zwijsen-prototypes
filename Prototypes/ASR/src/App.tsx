@@ -80,8 +80,6 @@ export default function App() {
   }, []);
 
   function handleNovoMessage(message: NovoLiveMessage) {
-    console.log('Novo WebSocket message:', message);
-
     setMessages((previous) => [...previous, message]);
   }
 
@@ -160,9 +158,7 @@ export default function App() {
 
     try {
       // Ask Novo to analyze the audio that was streamed.
-      const requestId = connection.requestResult();
-
-      console.log('Requested Novo result:', requestId);
+      connection.requestResult();
     } catch (err) {
       setError(
         err instanceof Error

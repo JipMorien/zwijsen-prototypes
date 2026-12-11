@@ -5,7 +5,6 @@ interface AudioRecorderProps {
   onAudioChunk: (chunk: Blob) => void
   onRecordingStart?: () => void
   onRecordingStop?: () => void
-  onRecordingReady: (blob: Blob) => void
   disabled?: boolean
 }
 
@@ -13,7 +12,6 @@ export default function AudioRecorder({
   onAudioChunk,
   onRecordingStart,
   onRecordingStop,
-  onRecordingReady,
   disabled = false,
 }: AudioRecorderProps) {
   const [recording, setRecording] = useState(false)
@@ -21,7 +19,11 @@ export default function AudioRecorder({
 
   const recorderRef = useRef<MediaRecorder | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
-  const chunksRef = useRef<Blob[]>([])
+
+  function stopMicrophone() {
+    streamRef.current?.getTracks().forEach(track => track.stop())
+    streamRef.current = null
+  }
 
   useEffect(() => {
     return () => {
@@ -33,7 +35,7 @@ export default function AudioRecorder({
         recorder.stop()
       }
 
-      streamRef.current?.getTracks().forEach(track => track.stop())
+      stopMicrophone()
     }
   }, [])
 
@@ -56,8 +58,8 @@ export default function AudioRecorder({
       })
 
       streamRef.current = stream
-      chunksRef.current = []
 
+      // Select a supported recording format.
       const supportedTypes = [
         'audio/webm;codecs=opus',
         'audio/ogg;codecs=opus',
@@ -77,7 +79,11 @@ export default function AudioRecorder({
       recorder.ondataavailable = (event: BlobEvent) => {
         if (event.data.size === 0) return
 
-        chunksRef.current.push(event.data)
+        console.debug('[Recorder] Audio chunk', {
+          size: event.data.size,
+          type: event.data.type,
+          recorderState: recorder.state,
+        })
 
         try {
           onAudioChunk(event.data)
@@ -99,40 +105,29 @@ export default function AudioRecorder({
       }
 
       recorder.onstop = () => {
-        const blob = new Blob(chunksRef.current, {
-          type: recorder.mimeType || 'application/octet-stream',
-        })
-
-        console.debug('[Recorder] Recording finished', {
-          mimeType: blob.type,
-          size: blob.size,
-          chunks: chunksRef.current.length,
-        })
-
-        onRecordingReady(blob)
         onRecordingStop?.()
 
-        stream.getTracks().forEach(track => track.stop())
+        stopMicrophone()
 
-        streamRef.current = null
         recorderRef.current = null
-        chunksRef.current = []
 
         setRecording(false)
       }
 
       recorder.start(250)
+
       setRecording(true)
       onRecordingStart?.()
+
     } catch (err) {
+      stopMicrophone()
+
       setError(
         err instanceof Error
           ? err.message
           : 'De microfoonopname kon niet worden gestart.',
       )
 
-      streamRef.current?.getTracks().forEach(track => track.stop())
-      streamRef.current = null
       setRecording(false)
     }
   }
@@ -157,14 +152,17 @@ export default function AudioRecorder({
             Start voorlezen
           </button>
         ) : (
-          <button type="button" onClick={stopRecording}>
+          <button
+            type="button"
+            onClick={stopRecording}
+          >
             Stop voorlezen
           </button>
         )}
       </div>
 
       {recording && (
-        <p>Je leest voor en Novo luistert mee.</p>
+        <p>Je leest voor en de app luistert mee.</p>
       )}
 
       {error && (
